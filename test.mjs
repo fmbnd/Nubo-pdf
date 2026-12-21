@@ -49,6 +49,16 @@ try {
   const doc = await PDFDocument.load(await readFile(await file.path()));
   assert.equal(doc.getPageCount(), 3);
   assert.equal(doc.getTitle(), "Atlas | A field guide to city life");
+  await page.setViewportSize({ width: 390, height: 780 });
+  for (const tool of ["Add note", "Highlight"]) {
+    await button(tool).click();
+    const hint = page.getByRole("status");
+    await hint.waitFor();
+    assert.ok(
+      await hint.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      `${tool} instructions should fit on a phone screen`,
+    );
+  }
   assert.deepEqual(errors, []);
   assert.deepEqual(prompts, ["Delete this page?"]);
 } finally {

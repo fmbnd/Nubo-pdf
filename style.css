@@ -129,6 +129,23 @@ footer span {
   header {
     padding: 4px;
   }
+  nav input {
+    order: 1;
+    flex-basis: 100%;
+  }
+  footer {
+    padding: 4px 8px;
+    justify-content: center;
+    row-gap: 2px;
+  }
+  footer span {
+    order: -1;
+    flex-basis: 100%;
+    white-space: normal;
+  }
+  footer span:empty {
+    display: none;
+  }
   button {
     padding: 6px;
   }
