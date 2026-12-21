@@ -831,7 +831,7 @@ function App() {
           {mode === "Read"
             ? ""
             : asset
-              ? "Click to place. Press Esc to cancel."
+              ? "Tap to place. Select Read to cancel."
               : mode === "Add note"
                 ? "Click the page to place your note."
                 : "Drag over text or select it and tap Highlight."}

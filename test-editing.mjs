@@ -215,10 +215,34 @@ export async function testEditing(browser, url) {
       assert.match((await download("Download text")).toString(), /2026/);
     }
     await click("Close tools");
-    assert.deepEqual(errors, []);
     console.log(
       "Offline Portuguese and English OCR on an image-only page passed",
     );
+
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const name of ["Sign", "Add image"]) {
+      await tool(name);
+      assert.ok(
+        await page
+          .locator(".tool-body")
+          .evaluate((el) => el.scrollWidth <= el.clientWidth),
+        name + " should fit on a narrow screen",
+      );
+      if (name === "Sign") await click("Close tools");
+    }
+    await label("Choose image").setInputFiles(
+      asFile(
+        "stamp.png",
+        Buffer.from(png.split(",")[1], "base64"),
+        "image/png",
+      ),
+    );
+    await click("Place image");
+    await click("Read");
+    assert.equal(await page.locator(".placement").count(), 0);
+    assert.equal(await page.getByLabel("Unexported changes").count(), 0);
+    assert.deepEqual(errors, []);
+    console.log("Narrow screen layout and canceling image placement passed");
   } catch (error) {
     console.error(
       "Editor diagnostics",

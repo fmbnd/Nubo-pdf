@@ -175,7 +175,7 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
       {kind === "text" && (
         <>
           <p>
-            Page {page} · Choose an existing text run. The replacement must fit
+            Page {page} · Choose the text to change. The replacement must fit
             its original space and font. Inspect the exported copy. Never use
             this for redaction.
           </p>
@@ -343,9 +343,9 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
             />
           </label>
           <p>
-            Click a point on the PDF to center the{" "}
-            {kind === "sign" ? "signature" : "image"} there. Press Esc to cancel
-            placement.
+            Click or tap the page to center the{" "}
+            {kind === "sign" ? "signature" : "image"} there. To cancel, select
+            Read or press Esc.
           </p>
           <button
             className="primary"
