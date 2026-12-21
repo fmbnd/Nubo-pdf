@@ -23,12 +23,26 @@ try {
     await dialog.dismiss();
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
-  await page.goto("http://localhost:5278");
+  await page.goto("http://localhost:5278/");
+  await page.getByRole("heading", { name: /Your documents/ }).waitFor();
+  await page.getByRole("link", { name: "Open editor" }).click();
+  await page.waitForURL("**/editor.html");
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
   assert.equal(await page.title(), "Nubo PDF");
-  await page.getByText("Nubo PDF", { exact: true }).waitFor();
+  await page.getByRole("link", { name: "Nubo PDF" }).waitFor();
   await page.getByText("Guide.pdf", { exact: true }).waitFor();
   await button("Open PDF").waitFor();
+  await button("Page thumbnails").click();
+  assert.equal(await page.locator("aside").count(), 0);
+  await button("Page thumbnails").click();
+  await button("Fit to width").click();
+  await page.waitForFunction(
+    () => document.querySelector("main canvas").clientWidth > 600,
+  );
+  await button("Reset zoom").click();
+  await page.waitForFunction(
+    () => document.querySelector("main canvas").clientWidth === 600,
+  );
   await button("Next page").click();
   await page.getByRole("main", { name: "Page 2 of 3" }).waitFor();
   await button("Previous page").click();
@@ -49,7 +63,7 @@ try {
   assert.equal(file.suggestedFilename(), "Guide-edited.pdf");
   const doc = await PDFDocument.load(await readFile(await file.path()));
   assert.equal(doc.getPageCount(), 3);
-  assert.equal(doc.getTitle(), "Atlas | A field guide to city life");
+  assert.equal(doc.getTitle(), "Form and Light | Architectural Studies");
   await page.setViewportSize({ width: 390, height: 780 });
   for (const tool of ["Add note", "Highlight"]) {
     await button(tool).click();
@@ -62,7 +76,7 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(prompts, ["Delete this page?"]);
-  await testProtection(browser, "http://localhost:5278");
+  await testProtection(browser, "http://localhost:5278/editor.html");
 } finally {
   await browser?.close();
   await server.close();

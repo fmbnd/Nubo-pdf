@@ -4,7 +4,9 @@ import * as js from "pdfjs-dist";
 import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { PDFDocument, rgb, degrees } from "pdf-lib";
 import {
-  Layers,
+  FileText,
+  PanelLeft,
+  Maximize2,
   LockKeyhole,
   LockKeyholeOpen,
   FolderOpen,
@@ -22,11 +24,12 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import "./brand.css";
 import "./style.css";
 import ProtectionDialog from "./ProtectionDialog";
 import { download } from "./download";
 js.GlobalWorkerOptions.workerSrc = worker;
-function Sheet({ doc, n, zoom = 0, edit }) {
+function Sheet({ doc, n, zoom = 0, edit, onWidth }) {
   const ref = useRef();
   useEffect(() => {
     let active = true,
@@ -38,6 +41,7 @@ function Sheet({ doc, n, zoom = 0, edit }) {
         const c = ref.current,
           v = p.getViewport({ scale: 1 }),
           s = zoom || 112 / v.width;
+        onWidth?.(v.width);
         c.view = p.getViewport({ scale: s });
         c.width = c.view.width * 2;
         c.height = c.view.height * 2;
@@ -55,7 +59,7 @@ function Sheet({ doc, n, zoom = 0, edit }) {
       active = false;
       task?.cancel();
     };
-  }, [doc, n, zoom]);
+  }, [doc, n, zoom, onWidth]);
   return <canvas ref={ref} onClick={edit} />;
 }
 function App() {
@@ -65,10 +69,28 @@ function App() {
     [mode, tool] = state("Read"),
     [str, input] = state("My note"),
     [busy, lock] = state(false);
+  const [thumbnails, toggleThumbnails] = state(true);
+  const [fitWidth, setFitWidth] = state(window.innerWidth < 720);
+  const [pageWidth, setPageWidth] = state(null);
+  const [available, setAvailable] = state(null);
   const [protection, setProtection] = state(null);
   const file = useRef(),
     area = useRef();
   const { doc, name, list, i } = data || {};
+  useEffect(() => {
+    if (!doc) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setAvailable(entry.contentRect.width),
+    );
+    observer.observe(area.current);
+    return () => observer.disconnect();
+  }, [doc]);
+  const scale =
+    fitWidth && available && pageWidth ? Math.min(available / pageWidth, 3) : z;
+  function adjustZoom(delta) {
+    setFitWidth(false);
+    zoom(Math.max(0.25, Math.min(3, scale + delta)));
+  }
   async function show(bytes, name, list, i, num, unlocked = data?.unlocked) {
     const doc = await js.getDocument({
       data: bytes.slice(),
@@ -103,6 +125,7 @@ function App() {
     await show(bytes, filename, [bytes], 0, 1, unlocked);
     tool("Read");
     input("My note");
+    setFitWidth(window.innerWidth < 720);
     zoom(1);
   }
   function canReplace() {
@@ -121,7 +144,7 @@ function App() {
     }
   }
   useEffect(() => {
-    fetch("/Guide.pdf")
+    fetch("./Guide.pdf")
       .then((r) => r.blob())
       .then((b) => open(new File([b], "Guide.pdf")));
   }, []);
@@ -178,12 +201,28 @@ function App() {
   }
   if (!doc) return <p>Loading Nubo PDF…</p>;
   return (
-    <fieldset disabled={busy}>
+    <fieldset disabled={busy} className="workspace">
       <header>
-        <strong>
-          <Layers /> Nubo PDF
-        </strong>
-        <span>{name}</span>
+        <a
+          className="wordmark"
+          href="./"
+          onClick={(e) => {
+            if (
+              data.i &&
+              !confirm("Return home and discard your current edits?")
+            )
+              e.preventDefault();
+          }}
+        >
+          <img src="./brand/nubo.svg" alt="" />
+          <b>
+            Nubo <em>PDF</em>
+          </b>
+        </a>
+        <div className="filename">
+          <FileText aria-hidden="true" />
+          <span title={name}>{name}</span>
+        </div>
         <input
           hidden
           type="file"
@@ -213,121 +252,180 @@ function App() {
         </button>
       </header>
       <nav aria-label="PDF tools">
-        {[
-          ["Read", MousePointer2],
-          ["Add note", Type],
-          ["Highlight", Highlighter],
-        ].map(([m, I]) => (
+        <div className="toolbar-start">
           <button
-            key={m}
-            aria-pressed={mode === m}
-            className={mode === m ? "on" : ""}
-            onClick={() => tool(m)}
+            aria-label="Page thumbnails"
+            aria-pressed={thumbnails}
+            title="Page thumbnails"
+            className="toggle"
+            onClick={() => toggleThumbnails(!thumbnails)}
           >
-            <I />
-            {m}
+            <PanelLeft />
           </button>
-        ))}
-        {mode === "Add note" && (
-          <input
-            aria-label="Note text"
-            value={str}
-            onChange={(e) => input(e.target.value)}
-          />
-        )}
-        <hr />
-        {[
-          [-1, Undo2, "Undo"],
-          [1, Redo2, "Redo"],
-        ].map(([k, I, t]) => (
           <button
-            key={k}
-            title={t}
-            aria-label={t}
-            disabled={!list[i + k]}
-            onClick={() => run(() => show(list[i + k], name, list, i + k, n))}
+            className="icon"
+            title="Undo"
+            aria-label="Undo"
+            disabled={!list[i - 1]}
+            onClick={() => run(() => show(list[i - 1], name, list, i - 1, n))}
           >
-            <I />
+            <Undo2 />
           </button>
-        ))}
-        <button
-          title="Rotate page clockwise"
-          aria-label="Rotate page clockwise"
-          onClick={() =>
-            change((p) =>
-              p.setRotation(degrees((p.getRotation().angle + 90) % 360)),
-            )
-          }
-        >
-          <RotateCw />
-        </button>
-        <button
-          title="Delete page"
-          aria-label="Delete page"
-          disabled={doc.numPages === 1}
-          onClick={() =>
-            confirm("Delete this page?") &&
-            change((p, d) => d.removePage(n - 1))
-          }
-        >
-          <Trash2 />
-        </button>
-        <hr />
-        <button
-          title="Zoom out"
-          aria-label="Zoom out"
-          onClick={() => zoom(Math.max(0.25, z - 0.25))}
-        >
-          <Minus />
-        </button>
-        {z * 100}%
-        <button
-          title="Zoom in"
-          aria-label="Zoom in"
-          onClick={() => zoom(Math.min(3, z + 0.25))}
-        >
-          <Plus />
-        </button>
-      </nav>
-      <section>
-        <aside aria-label="Page thumbnails">
-          Pages · {doc.numPages}
-          {Array.from(
-            { length: Math.min(9, doc.numPages) },
-            (_, j) => j + Math.max(1, Math.min(n - 4, doc.numPages - 8)),
-          ).map((j) => (
+          <button
+            className="icon"
+            title="Redo"
+            aria-label="Redo"
+            disabled={!list[i + 1]}
+            onClick={() => run(() => show(list[i + 1], name, list, i + 1, n))}
+          >
+            <Redo2 />
+          </button>
+        </div>
+        <div className="toolbar-center">
+          {[
+            ["Read", MousePointer2],
+            ["Add note", Type],
+            ["Highlight", Highlighter],
+          ].map(([m, I]) => (
             <button
-              key={j}
-              aria-label={`Go to page ${j}`}
-              aria-current={j === n ? "page" : undefined}
-              className={j === n ? "on" : ""}
-              onClick={() => page(j)}
+              key={m}
+              aria-pressed={mode === m}
+              className={mode === m ? "on" : ""}
+              onClick={() => tool(m)}
             >
-              <Sheet doc={doc} n={j} />
-              {j}
+              <I />
+              {m}
             </button>
           ))}
-        </aside>
+          <hr />
+          <button
+            title="Rotate page clockwise"
+            aria-label="Rotate page clockwise"
+            onClick={() =>
+              change((p) =>
+                p.setRotation(degrees((p.getRotation().angle + 90) % 360)),
+              )
+            }
+          >
+            <RotateCw />
+          </button>
+          <button
+            title="Delete page"
+            aria-label="Delete page"
+            disabled={doc.numPages === 1}
+            onClick={() =>
+              confirm("Delete this page?") &&
+              change((p, d) => d.removePage(n - 1))
+            }
+          >
+            <Trash2 />
+          </button>
+        </div>
+        <div className="toolbar-end">
+          <button
+            title="Zoom out"
+            aria-label="Zoom out"
+            disabled={scale <= 0.25}
+            onClick={() => adjustZoom(-0.25)}
+          >
+            <Minus />
+          </button>
+          <button
+            className="scale"
+            aria-label="Reset zoom"
+            title="Reset zoom"
+            onClick={() => {
+              setFitWidth(false);
+              zoom(1);
+            }}
+          >
+            {Math.round(scale * 100)}%
+          </button>
+          <button
+            title="Zoom in"
+            aria-label="Zoom in"
+            disabled={scale >= 3}
+            onClick={() => adjustZoom(0.25)}
+          >
+            <Plus />
+          </button>
+          <hr />
+          <button
+            title="Fit to width"
+            aria-label="Fit to width"
+            aria-pressed={fitWidth}
+            onClick={() => setFitWidth(!fitWidth)}
+          >
+            <Maximize2 />
+          </button>
+        </div>
+        {mode === "Add note" && (
+          <div className="note">
+            <label>
+              Note text
+              <input
+                autoFocus
+                aria-label="Note text"
+                value={str}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => input(e.target.value)}
+              />
+            </label>
+          </div>
+        )}
+      </nav>
+      <section>
+        {thumbnails && (
+          <aside aria-label="Page thumbnails">
+            <div className="pages-label">
+              Pages <span>{doc.numPages}</span>
+            </div>
+            {Array.from(
+              { length: Math.min(9, doc.numPages) },
+              (_, j) => j + Math.max(1, Math.min(n - 4, doc.numPages - 8)),
+            ).map((j) => (
+              <button
+                key={j}
+                aria-label={`Go to page ${j}`}
+                aria-current={j === n ? "page" : undefined}
+                className={j === n ? "on" : ""}
+                onClick={() => page(j)}
+              >
+                <Sheet doc={doc} n={j} />
+                {j}
+              </button>
+            ))}
+          </aside>
+        )}
         <main
           aria-label={`Page ${n} of ${doc.numPages}`}
+          tabIndex={0}
           ref={area}
           style={{ cursor: mode === "Read" ? "auto" : "crosshair" }}
         >
-          <Sheet doc={doc} n={n} zoom={z} edit={edit} />
+          <Sheet
+            doc={doc}
+            n={n}
+            zoom={scale}
+            edit={edit}
+            onWidth={setPageWidth}
+          />
         </main>
       </section>
       <footer>
-        {data.unlocked ? (
-          <>
-            <LockKeyholeOpen />
-            Unlocked in this tab
-          </>
-        ) : (
-          <>
-            <ShieldCheck />
-            Processed on this device
-          </>
-        )}
+        <div className="privacy-status">
+          {data.unlocked ? (
+            <>
+              <LockKeyholeOpen />
+              Unlocked in this tab
+            </>
+          ) : (
+            <>
+              <ShieldCheck />
+              Processed on this device
+            </>
+          )}
+        </div>
         <span role="status">
           {mode === "Read"
             ? ""
@@ -335,23 +433,27 @@ function App() {
               ? "Click the page to place your note."
               : "Click where the highlight should start."}
         </span>
-        <button
-          title="Previous page"
-          aria-label="Previous page"
-          disabled={n === 1}
-          onClick={() => page(n - 1)}
-        >
-          <ChevronLeft />
-        </button>
-        {n} / {doc.numPages}
-        <button
-          title="Next page"
-          aria-label="Next page"
-          disabled={n === doc.numPages}
-          onClick={() => page(n + 1)}
-        >
-          <ChevronRight />
-        </button>
+        <div className="pagination">
+          <button
+            title="Previous page"
+            aria-label="Previous page"
+            disabled={n === 1}
+            onClick={() => page(n - 1)}
+          >
+            <ChevronLeft />
+          </button>
+          <span>
+            Page {n} of {doc.numPages}
+          </span>
+          <button
+            title="Next page"
+            aria-label="Next page"
+            disabled={n === doc.numPages}
+            onClick={() => page(n + 1)}
+          >
+            <ChevronRight />
+          </button>
+        </div>
       </footer>
       {protection && (
         <ProtectionDialog

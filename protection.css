@@ -1,22 +1,22 @@
 .protect-action {
-  color: #065f52;
-  background: #ebf6f2;
+  color: var(--brand);
+  background: var(--selected);
 }
 .protect {
   position: fixed;
-  border: 1px solid #d8e5df;
+  border: 1px solid var(--line);
   border-radius: 18px;
   padding: 24px;
   width: min(450px, calc(100vw - 24px));
   max-height: 93dvh;
-  color: #1e3835;
-  box-shadow: 0 16px 60px #0d353338;
+  color: var(--ink);
+  box-shadow: 0 16px 60px #101a3138;
   font:
-    14px/1.5 Arial,
+    14px/1.5 Inter,
     sans-serif;
 }
 .protect::backdrop {
-  background: #0a252788;
+  background: #0d162d80;
 }
 .protect-heading,
 .file-choice,
@@ -28,7 +28,7 @@
 .protect-heading > svg {
   width: 23px;
   height: 23px;
-  color: #0b7462;
+  color: var(--brand);
 }
 .protect h2 {
   flex: 1;
@@ -46,12 +46,12 @@
 .protect .protection-sub {
   margin: 2px 0 18px;
   font-size: 13px;
-  color: #526964;
+  color: var(--secondary);
 }
 .protect-switch {
   display: grid;
   grid-template-columns: 1fr 1fr 1.25fr;
-  background: #eff4f3;
+  background: var(--slate-3);
   padding: 4px;
   border-radius: 10px;
 }
@@ -61,8 +61,8 @@
 }
 .protect-switch [aria-pressed="true"] {
   background: white;
-  color: #086958;
-  box-shadow: 0 1px 4px #1538341a;
+  color: var(--brand);
+  box-shadow: 0 1px 4px #1424471a;
 }
 .protect button {
   justify-content: center;
@@ -70,7 +70,7 @@
 }
 .protect button:focus-visible,
 .protect input:focus-visible {
-  outline: 2px solid #0b7462;
+  outline: 2px solid var(--brand);
   outline-offset: 1px;
 }
 .protect button:disabled {
@@ -87,7 +87,7 @@
   width: 100%;
   margin-top: 5px;
   padding: 10px;
-  border-color: #b9cec8;
+  border-color: var(--slate-7);
   font-weight: normal;
   cursor: text;
 }
@@ -96,9 +96,9 @@
   cursor: pointer;
 }
 .protect input::file-selector-button {
-  background: #e4f2ef;
+  background: var(--selected);
   border: 0;
-  color: #095847;
+  color: var(--hover);
   border-radius: 5px;
   margin-right: 10px;
   padding: 7px;
@@ -111,14 +111,14 @@
 }
 .protect .text-button,
 .protect .key-download {
-  color: #086958;
+  color: var(--brand);
 }
 .protect .key-download {
-  border: 1px solid #aacfc6;
+  border: 1px solid var(--slate-7);
 }
 .file-choice {
   justify-content: space-between;
-  background: #edf6f3;
+  background: var(--surface);
   padding: 6px 12px;
   border-radius: 7px;
   overflow-wrap: anywhere;
@@ -141,40 +141,25 @@
 .fingerprint {
   margin: 14px 0;
   padding: 11px;
-  background: #f1f6f5;
+  background: var(--surface);
   border-radius: 8px;
   font-size: 12px;
 }
 .fingerprint code {
   display: block;
   margin-top: 5px;
-  color: #164539;
+  color: var(--ink);
   font-size: 13px;
   line-height: 1.6;
 }
 .local-notice {
   font-size: 12px;
-  color: #46635e;
-  border-top: 1px solid #dbe5e2;
+  color: var(--secondary);
+  border-top: 1px solid var(--line);
   margin-top: 17px;
   padding-top: 14px;
 }
 @media (max-width: 520px) {
-  header strong {
-    flex: 0 0 100%;
-    padding: 4px 5px;
-  }
-  header {
-    justify-content: center;
-    gap: 3px;
-  }
-  header button {
-    font-size: 13px;
-    gap: 5px;
-  }
-  header .primary {
-    padding: 9px;
-  }
   .protect {
     padding: 15px;
   }
