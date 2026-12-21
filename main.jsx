@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { PDFDocument, rgb, degrees, BlendMode } from "pdf-lib";
 import {
   FileText,
+  LayoutGrid,
   PanelLeft,
   Maximize2,
   LockKeyhole,
@@ -35,6 +36,7 @@ import { useReader, openDocument } from "./reader";
 import { useOffline } from "./offline";
 import { readDraft, saveDraft, deleteDraft } from "./drafts";
 import ReaderSettings from "./ReaderSettings";
+import Toolbox from "./Toolbox";
 import Thumbnail from "./Thumbnail";
 import ProtectionDialog from "./ProtectionDialog";
 import { download } from "./download";
@@ -74,7 +76,14 @@ const tools = [
 
 function App() {
   const [data, setData] = useState(null);
-  const [mode, tool] = useState("Read");
+  const [mode, setMode] = useState("Read");
+  const [toolbox, setToolbox] = useState(false);
+  const [asset, setAsset] = useState(null);
+  const ghost = useRef();
+  function tool(value) {
+    if (value !== "Place") setAsset(null);
+    setMode(value);
+  }
   const [note, setNote] = useState("My note");
   const [busy, setBusy] = useState(false);
   const [thumbnails, setThumbnails] = useState(true);
@@ -248,7 +257,7 @@ function App() {
       }
     });
   }
-  async function show(history, index, preservePosition = true) {
+  async function show(history, index, preservePosition = true, start = page) {
     const nextDoc = await openDocument(history[index]);
     const position = preservePosition
       ? { top: container.current.scrollTop, left: container.current.scrollLeft }
@@ -258,15 +267,21 @@ function App() {
       doc: nextDoc,
       list: history,
       i: index,
-      start: Math.min(page, nextDoc.numPages),
+      start: Math.min(start, nextDoc.numPages),
       position,
     };
     setData(draft ? await persist(next, next.start) : next);
   }
+  async function applyBytes(bytes, start = page, preservePosition = true) {
+    const history = [...list.slice(0, i + 1), bytes].slice(-16);
+    await show(history, history.length - 1, preservePosition, start);
+    setToolbox(false);
+    tool("Read");
+  }
   function change(fn, preservePosition) {
     run(async () => {
       const pdf = await PDFDocument.load(list[i]);
-      fn(pdf);
+      await fn(pdf);
       const bytes = await pdf.save();
       const history = [...list.slice(0, i + 1), bytes].slice(-16);
       await show(history, history.length - 1, preservePosition);
@@ -287,17 +302,73 @@ function App() {
     closeSearch();
     change((pdf) => {
       for (const { index, ...rect } of marks) {
-        pdf
-          .getPage(index)
-          .drawRectangle({
-            ...rect,
-            color: rgb(1, 0.84, 0.12),
-            opacity: 0.42,
-            blendMode: BlendMode.Multiply,
-          });
+        pdf.getPage(index).drawRectangle({
+          ...rect,
+          color: rgb(1, 0.84, 0.12),
+          opacity: 0.42,
+          blendMode: BlendMode.Multiply,
+        });
       }
     });
     return true;
+  }
+  function placement(event) {
+    const element = event.target.closest(".page");
+    if (!asset || !element || busy) return;
+    const box = element.getBoundingClientRect();
+    const width = Math.min(
+      box.width * asset.size,
+      (box.height * 0.9) / asset.ratio,
+    );
+    const height = width * asset.ratio;
+    const left = Math.max(
+      box.left,
+      Math.min(event.clientX - width / 2, box.right - width),
+    );
+    const top = Math.max(
+      box.top,
+      Math.min(event.clientY - height / 2, box.bottom - height),
+    );
+    return { element, width, height, left, top };
+  }
+  function previewPlacement(event) {
+    if (!ghost.current) return;
+    const rect = placement(event);
+    if (!rect) {
+      ghost.current.hidden = true;
+      return;
+    }
+    const origin = container.current.getBoundingClientRect();
+    ghost.current.hidden = false;
+    Object.assign(ghost.current.style, {
+      left: rect.left - origin.left + "px",
+      top: rect.top - origin.top + "px",
+      width: rect.width + "px",
+      height: rect.height + "px",
+    });
+  }
+  function placeImage(event) {
+    const rect = placement(event);
+    if (!rect) return;
+    const { element, left, top, width, height } = rect;
+    const a = reader.point(element, left, top + height);
+    const b = reader.point(element, left + width, top + height);
+    const c = reader.point(element, left, top);
+    const distance = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+    change(async (pdf) => {
+      const image = asset.url.startsWith("data:image/png")
+        ? await pdf.embedPng(asset.url)
+        : await pdf.embedJpg(asset.url);
+      const sheet = pdf.getPage(a.index);
+      sheet.drawImage(image, {
+        x: a.x,
+        y: a.y,
+        width: distance(a, b),
+        height: distance(a, c),
+        rotate: degrees(sheet.getRotation().angle),
+      });
+      tool("Read");
+    });
   }
   function addNote(event) {
     const element = event.target.closest(".page");
@@ -336,6 +407,7 @@ function App() {
         !doc ||
         busy ||
         settings ||
+        toolbox ||
         protection ||
         e.defaultPrevented ||
         e.isComposing ||
@@ -522,6 +594,18 @@ function App() {
               {m}
             </button>
           ))}
+          <button
+            className="all-tools"
+            aria-haspopup="dialog"
+            onClick={() => {
+              closeSearch();
+              tool("Read");
+              setToolbox(true);
+            }}
+          >
+            <LayoutGrid />
+            Tools
+          </button>
           <hr />
           <button
             title="Rotate page clockwise"
@@ -666,16 +750,34 @@ function App() {
         )}
         <main aria-label={`Page ${page} of ${doc.numPages}`}>
           <div
-            className={"reader" + (mode === "Add note" ? " placing" : "")}
+            className={
+              "reader" + (mode === "Add note" || asset ? " placing" : "")
+            }
             ref={container}
             tabIndex={0}
-            onClick={addNote}
+            onClick={asset ? placeImage : addNote}
+            onPointerMove={asset ? previewPlacement : undefined}
+            onPointerLeave={() => {
+              if (ghost.current) ghost.current.hidden = true;
+            }}
+            onScroll={() => {
+              if (ghost.current) ghost.current.hidden = true;
+            }}
             onMouseUp={(e) => {
               if (mode === "Highlight" && e.button === 0) highlight();
             }}
           >
             <div className="pdfViewer" />
           </div>
+          {asset && (
+            <img
+              hidden
+              alt=""
+              src={asset.url}
+              className="placement"
+              ref={ghost}
+            />
+          )}
           {(warning || reader.renderError) && (
             <div className="reader-warning" role="alert">
               <CircleAlert />
@@ -728,9 +830,11 @@ function App() {
         <span role="status">
           {mode === "Read"
             ? ""
-            : mode === "Add note"
-              ? "Click the page to place your note."
-              : "Drag over text or select it and tap Highlight."}
+            : asset
+              ? "Click to place. Press Esc to cancel."
+              : mode === "Add note"
+                ? "Click the page to place your note."
+                : "Drag over text or select it and tap Highlight."}
         </span>
         <div className="pagination">
           <button
@@ -754,6 +858,21 @@ function App() {
           </button>
         </div>
       </footer>
+      {toolbox && (
+        <Toolbox
+          bytes={list[i]}
+          page={page}
+          doc={doc}
+          unlocked={data.unlocked}
+          onClose={() => setToolbox(false)}
+          apply={applyBytes}
+          place={(item) => {
+            setAsset(item);
+            setToolbox(false);
+            tool("Place");
+          }}
+        />
+      )}
       {settings && (
         <ReaderSettings
           {...{ offline, data, busy, warning, continuous, setContinuous }}

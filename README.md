@@ -6,14 +6,14 @@
 
 Read, annotate, and export PDFs in your browser. Nubo PDF processes your documents on your device. You can use it without an account or uploading your files.
 
-Nubo PDF 0.2 is an open-source web prototype under the [ISC license](LICENSE). Native desktop installers are not available yet.
+**This branch is the 0.3 development preview.** The public site runs [0.2 alpha](https://github.com/fmbnd/Nubo-pdf/tree/v0.2.0-alpha). To try the new **Tools** menu, run this branch locally. The project is an open-source web app under the [ISC license](LICENSE). Native desktop installers are not available yet.
 
 ## Run locally
 
 Install [Node.js 24](https://nodejs.org/) and [Git](https://git-scm.com/downloads), then run the following commands in a terminal.
 
 ```sh
-git clone https://github.com/fmbnd/Nubo-pdf.git
+git clone --branch phase-2 https://github.com/fmbnd/Nubo-pdf.git
 cd Nubo-pdf
 npm ci
 npm run dev
@@ -34,6 +34,24 @@ The editor opens [Form and Light](public/Guide.pdf), a three-page sample PDF. Ch
 5. Choose **Export PDF** to request a download. Check your downloads before closing the tab. For example, `Guide.pdf` becomes `Guide-edited.pdf`.
 
 Use **Dark mode** to dim the interface while preserving the page colors. The theme and scrolling preferences are remembered in this browser when local storage is available. Find all keyboard shortcuts in **Reader settings**. Use Command instead of Ctrl on macOS.
+
+## Phase 2 editing tools
+
+Open **Tools** in the editor. Start with the sample or a disposable, unsigned copy. Changes go into the current document history. Use **Undo** to reverse an edit and **Export PDF** to save a separate copy. Inspect the result in a second viewer before sharing.
+
+![The development preview showing the seven tools in the PDF editor](docs/editor-tools.png)
+
+| Tool | Try it | Limits |
+| --- | --- | --- |
+| Edit text | On page 1 of the sample, select “Form and Light” and replace it with “Light”. | One existing text object at a time. The tool checks the space and reads the saved text back. Complex layouts, font subsets and text drawn as outlines may be unsupported. |
+| Fill forms | Update text, checkboxes, radio buttons and single-choice dropdowns. | Supports common AcroForm fields. Skips password and read-only fields. XFA forms are unsupported. |
+| Sign | Draw with a mouse, finger or stylus, adjust the width and click the page. | Places an image of your handwriting. It supplies no digital certificate or identity verification. |
+| Add image | Select a PNG or JPEG up to 15 MB and click to place it. | Re-encodes images at up to 2,048 pixels on the longer side. Existing images cannot be edited in place. |
+| Organize pages | Move the current page, append a PDF or keep a range such as `1, 3-5`. | Extraction can discard bookmarks and metadata. Nubo rejects interactive forms as sources for append and extraction. |
+| Recognize text | Choose Portuguese or English and review the text from a scanned page. | Exports plain text for one page. Check names, dates and amounts. The PDF remains unchanged. |
+| Compress PDF | Check for savings and accept the smaller copy. | Repackages PDF objects. Image quality stays the same and scan sizes may barely change. |
+
+The editor uses [PDFium](https://www.embedpdf.com/docs/pdfium/introduction) for text changes, [pdf-lib](https://pdf-lib.js.org/) for document editing and [Tesseract.js](https://github.com/naptha/tesseract.js) for optical character recognition (OCR). The build includes the OCR engine and [English and Portuguese language data](https://github.com/naptha/tessdata) for offline use. See [third-party notices](public/licenses/).
 
 ## Drafts and offline access
 
@@ -57,9 +75,9 @@ The undo history stays in memory and covers up to 16 versions. Recovering a draf
 
 - Use small, unsigned PDFs without passwords. Editing a signed file can invalidate its digital signatures.
 - Notes add text to the page. The original text stays in place.
-- Selection and search require a usable text layer. Image-only scans need OCR, planned for [Phase 2](PRODUCT.md). Text order and alignment depend on the PDF. Notes currently use a Latin font.
+- Selection and search require a usable text layer. **Recognize text** produces a separate transcript for scans. It does not add a searchable layer. Text order and alignment depend on the PDF. Notes currently use a Latin font.
 - Highlights and notes are embedded in page content. They cannot be edited as standalone comments after export.
-- **Never use highlights or notes to redact sensitive information.** The underlying content remains recoverable.
+- **Never use these tools for redaction.** Earlier revisions, hidden objects and metadata may still contain private information.
 
 ## Host the website and editor
 
@@ -81,7 +99,7 @@ npx playwright install chromium
 npm test
 ```
 
-The suite builds the production site and opens the editor from the home page, checks the thumbnail and zoom controls, navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. It also exercises search, selection, keyboard shortcuts, dark mode, draft restoration and offline export. The protection tests check that a protected copy reopens byte for byte. They also cover an incorrect passphrase, a mismatched key, a modified file and rejection of classic-only public keys. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.
+The suite builds the production site and opens the editor from the home page, checks the thumbnail and zoom controls, navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. It also exercises search, selection, keyboard shortcuts, dark mode, draft restoration and offline export. The [editing tests](test-editing.mjs) use an offline browser to check replacement and overflow handling, page order, exported form values, signatures, images, compression and two OCR languages on an image-only PDF. The protection tests check that a protected copy reopens byte for byte. They also cover an incorrect passphrase, a mismatched key, a modified file and rejection of classic-only public keys. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.
 
 To [report a bug](https://github.com/fmbnd/Nubo-pdf/issues/new), include your operating system, browser version, steps to reproduce, expected result, and actual result. Only share sample files with fictional data.
 

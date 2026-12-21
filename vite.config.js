@@ -4,6 +4,47 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 
+// Tesseract looks up <language>.traineddata.gz by name. Serve these exact
+// paths on the same origin in dev and include them in the offline build.
+function localOCR() {
+  const assets = new Map([
+    ["ocr/worker.min.js", "tesseract.js/dist/worker.min.js"],
+    [
+      "ocr/tesseract-core-lstm.wasm.js",
+      "tesseract.js-core/tesseract-core-lstm.wasm.js",
+    ],
+    ...["eng", "por"].map((code) => [
+      "ocr/" + code + ".traineddata.gz",
+      "@tesseract.js-data/" +
+        code +
+        "/4.0.0_best_int/" +
+        code +
+        ".traineddata.gz",
+    ]),
+  ]);
+  const read = (name) =>
+    readFileSync(resolve("node_modules", assets.get(name)));
+  return {
+    name: "nubo-local-ocr",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const name = req.url.slice(1);
+        if (!assets.has(name)) return next();
+        res.setHeader(
+          "Content-Type",
+          name.endsWith(".js") ? "application/javascript" : "application/gzip",
+        );
+        res.end(read(name));
+      });
+    },
+    generateBundle() {
+      for (const fileName of assets.keys()) {
+        this.emitFile({ type: "asset", fileName, source: read(fileName) });
+      }
+    },
+  };
+}
+
 function offlineReader() {
   return {
     name: "nubo-offline-reader",
@@ -46,7 +87,7 @@ function offlineReader() {
 
 export default defineConfig({
   base: "./",
-  plugins: [offlineReader()],
+  plugins: [localOCR(), offlineReader()],
   build: {
     rolldownOptions: {
       input: {

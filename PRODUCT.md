@@ -9,9 +9,19 @@ The [README](README.md) lists what works today. The proposals below include both
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 · 0.2 | Select and copy text, find passages, highlight selected ranges, scroll continuously, switch themes, use keyboard shortcuts, recover opted-in drafts and reopen the reader offline | Implemented in the web prototype. See the [usage and limits](README.md). |
-| 2 · 0.3 | Original text and image editing, forms, handwritten signatures, page assembly, compression and OCR | Planned |
+| 2 · 0.3 | Original text and image editing, forms, handwritten signatures, page assembly, compression and OCR | In progress in the [0.3 development preview](README.md#phase-2-editing-tools). |
 | 3 · 0.4 | Secure redaction, metadata cleanup, signature verification, key management and an independent security review | Planned |
 | 4 · 1.0 | Desktop distribution, verified updates, localization and launch. Investigate [blockchain concepts, post-quantum signatures and a separate cryptocurrency feasibility study](docs/phase-4-security.md). | Planned. Security research is exploratory. |
+
+## Phase 2 release criteria
+
+The 0.3 preview is separate from the [public alpha](https://nubo-pdf.boundlessllama6.chatgpt.site). Before promoting it, test the following with synthetic or openly licensed files.
+
+- Compare replacements in PDF.js and another viewer. Check accents, embedded fonts, rotated pages, unchanged neighboring text and rejected edits. Extend image controls to support moving and replacing existing images.
+- Review filled forms in a second reader. Confirm that unsupported forms retain their data. Compare the preview and export for signatures at multiple zoom levels and page rotations.
+- Check merged and extracted copies for missing links, bookmarks, fields and page labels. Document any losses before the user commits changes.
+- Measure Portuguese and English OCR accuracy against a transcript, including names, currency values and dates. Evaluate an optional searchable PDF layer and review its privacy implications.
+- Test memory use and cancellation on large files. Confirm that all tools work after an offline reload and that personal documents stay outside the application cache.
 
 ## P0 · Protect work and remove barriers to review
 
@@ -19,10 +29,10 @@ The [README](README.md) lists what works today. The proposals below include both
 | --- | --- | --- |
 | [Acrobat](https://www.adobe.com/acrobat/pricing.html) divides features across plans. Occasional users may hesitate to subscribe. | Keep reading, annotation, page management, and export free and available without an account. | Complete the review in a fresh browser profile without signing in. Check the export for watermarks. |
 | [Acrobat desktop](https://helpx.adobe.com/acrobat/system-requirements.html) and [SumatraPDF](https://www.sumatrapdfreader.org/free-pdf-reader) have different platform requirements. People who switch systems may need multiple tools. | Maintain one web app with the same tests on Windows, macOS, and Linux. Evaluate an installable web app later. | Export the same sample on all three systems and compare page count, text, and note positions. |
-| People may expect a text tool to replace the original text. [Apple Preview](https://support.apple.com/guide/preview/annotate-a-pdf-prvw11580/mac) distinguishes annotations from content edits. | Use **Add note** for placing text. Give any future content editor a separate control. | Ask five participants what will happen before they place a note. Record how many expect the original text to remain. |
+| People may expect a text tool to replace the original text. [Apple Preview](https://support.apple.com/guide/preview/annotate-a-pdf-prvw11580/mac) distinguishes annotations from content edits. | Use **Add note** for placing text. Use **Tools → Edit text** to replace a compatible text object. | Ask five participants what will happen before they place a note. Record how many expect the original text to remain. |
 | [Digital signatures](https://helpx.adobe.com/acrobat/kb/edit-signed-PDF.html) may limit edits. Saving changes can invalidate them. | Detect signatures before editing, open signed files in read-only mode, and suggest requesting an unsigned original. | Test signed and unsigned files. Block edits to signed copies without claiming to verify signature validity. |
 | Without a draft, closing a tab can discard edits. | Keep the unexported indicator, exit warning and per-document draft controls. | Close the tab after adding two notes. Verify that a saved draft can be restored and permanently discarded. |
-| Image-only scans lack searchable text. | Retain PDF.js selection, keyboard navigation, accent-insensitive search and range highlighting for text PDFs. Add OCR for image-only pages in Phase 2. | Find “daylight” in the sample, copy a sentence, and highlight two lines at 150% zoom. Test “café” in an accented sample and check the export in another reader. |
+| Image-only scans lack searchable text. | Retain PDF.js selection, keyboard navigation, accent-insensitive search and range highlighting for text PDFs. Use **Recognize text** to export an image-only page as plain text. | Find “daylight” in the sample, copy a sentence, and highlight two lines at 150% zoom. Test “café” in an accented sample and check the export in another reader. |
 | Some teams may prohibit sending files to external services. | Keep processing on the device and retain offline use after the app assets finish caching. | Disable the network, reopen the app, then open, edit, and export a local file. Check that no document data leaves the device. |
 
 ## P1 · Speed up frequent tasks

@@ -1,3 +1,4 @@
+import { testEditing } from "./test-editing.mjs";
 import { testProtection } from "./test-protection.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -96,6 +97,7 @@ try {
   const url = "http://localhost:5278/editor.html";
   await testReader(browser, url);
   await testOffline(browser, url);
+  await testEditing(browser, url);
   await testProtection(browser, url);
   console.log("Document protection passed");
 } finally {

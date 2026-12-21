@@ -1,0 +1,169 @@
+.workspace .toolbox {
+  width: min(530px, calc(100vw - 22px));
+  border-radius: 14px;
+}
+.toolbox .protect-heading {
+  margin-bottom: 8px;
+}
+.toolbox .intro-tools,
+.tool-body p {
+  color: var(--secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.toolbox .tool-list {
+  display: flex;
+  flex-direction: column;
+}
+.toolbox .tool-list button {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  padding: 11px 8px;
+  gap: 14px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.toolbox .tool-list button span {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+}
+.toolbox .tool-list button svg:first-child {
+  width: 21px;
+  height: 21px;
+  color: var(--brand);
+}
+.toolbox .tool-list button svg:last-child {
+  color: var(--secondary);
+  width: 15px;
+}
+.toolbox strong {
+  font-size: 15px;
+  font-weight: 620;
+}
+.toolbox small {
+  display: block;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 410;
+}
+.tool-body label {
+  font-weight: 580;
+  overflow-wrap: anywhere;
+}
+.tool-body select,
+.tool-body textarea,
+.tool-body input {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: block;
+  color: var(--ink);
+  margin-top: 6px;
+  padding: 10px;
+  font:
+    400 14px/1.4 Inter,
+    sans-serif;
+}
+.tool-body textarea {
+  resize: vertical;
+}
+.tool-body input[type="range"] {
+  padding: 0;
+  cursor: pointer;
+  accent-color: var(--brand);
+}
+.tool-body button.primary,
+.tool-body button.secondary {
+  margin-top: 16px;
+  width: 100%;
+  min-height: 42px;
+}
+.tool-body button.secondary {
+  background: var(--selected);
+  color: var(--brand);
+}
+.tool-body .check-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tool-body .check-field input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--brand);
+}
+.signature-pad {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: white;
+  border: 1px dashed #91a3c3;
+  border-radius: 8px;
+  touch-action: none;
+  cursor: crosshair;
+}
+.toolbox .reset-ink {
+  margin-left: auto;
+  color: var(--brand);
+  font-size: 13px;
+}
+.asset-preview {
+  max-height: 170px;
+  max-width: 100%;
+  display: block;
+  margin: auto;
+}
+nav .all-tools {
+  color: var(--brand);
+  background: var(--selected);
+  font-weight: 580;
+}
+@media (max-width: 1080px) {
+  nav .toolbar-center button[aria-pressed] {
+    padding-inline: 6px;
+  }
+  .toolbar-center hr {
+    margin-inline: 2px;
+  }
+}
+@media (min-width: 801px) and (max-width: 940px) {
+  .toolbar-center button[aria-pressed] svg {
+    display: none;
+  }
+  .toolbar-center .all-tools svg {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .toolbar-center button[aria-pressed] svg,
+  .toolbar-center .all-tools svg {
+    display: none;
+  }
+  nav .toolbar-center button[aria-pressed] {
+    padding-inline: 5px;
+  }
+  .toolbar-center hr {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .toolbar-center {
+    gap: 0;
+  }
+  .toolbar-center button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+}
+.placement {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.78;
+  z-index: 6;
+  outline: 1px dashed var(--brand);
+}
