@@ -1,0 +1,356 @@
+.load-error {
+  text-align: center;
+  margin: 12vh auto;
+}
+.reader {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overflow-anchor: none;
+}
+.reader .pdfViewer {
+  padding: 28px 0 6px;
+  --page-bg-color: white;
+  --page-border: 0;
+  --page-margin: 0 auto 24px;
+}
+.reader .pdfViewer .page {
+  box-shadow:
+    0 2px 4px #0d224209,
+    0 8px 25px #0d224213,
+    0 0 0 1px #192c460b;
+  background-color: white;
+}
+.reader .page canvas {
+  box-shadow: none;
+}
+.reader .textLayer .highlight {
+  --highlight-bg-color: rgb(255 218 54 / 50%);
+  --highlight-selected-bg-color: rgb(255 144 30 / 65%);
+  border-radius: 2px;
+}
+.reader .textLayer .highlight.selected {
+  scroll-margin-top: 33dvh;
+}
+.reader.placing :is(.page, .textLayer, .textLayer span) {
+  cursor: crosshair;
+  user-select: none;
+}
+.reader-warning {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(95%, 510px);
+  padding: 10px;
+  background: #ffedcf;
+  color: #6e3407;
+  box-shadow: 0 2px 8px #09163522;
+  border-radius: 8px;
+}
+.reader-warning button {
+  margin-left: auto;
+  color: inherit;
+  background: none;
+}
+.preferences {
+  display: flex;
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}
+.preferences button {
+  width: 36px;
+  padding: 0;
+  color: var(--secondary);
+}
+.filename i {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.privacy-status {
+  color: var(--secondary);
+  justify-self: start;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 440;
+}
+nav .find {
+  grid-column: 1/-1;
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  padding: 9px 0 0;
+}
+.find-input {
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  color: var(--secondary);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 10px;
+  gap: 8px;
+  width: min(400px, 60vw);
+  min-width: 0;
+}
+.find-input:focus-within {
+  border-color: var(--brand);
+}
+.find-input input {
+  width: 100%;
+  flex: 1;
+  min-width: 0;
+  height: 35px;
+  color: var(--ink);
+  border: none;
+  outline: none;
+  background: none;
+}
+.find-input span {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.settings .check,
+.settings h3,
+.draft,
+.settings dl div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.settings .check input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand);
+}
+.settings h3 {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin: 18px 0 8px;
+  font-weight: 620;
+  font-size: 15px;
+}
+.settings p,
+.settings dl,
+.draft {
+  font-size: 13px;
+  color: var(--secondary);
+}
+.settings h3 svg,
+.settings .saved {
+  color: var(--brand);
+}
+.settings button.primary {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+.draft {
+  background: var(--surface);
+  padding: 7px 10px;
+  margin-top: 10px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.draft div {
+  flex: 1;
+}
+.draft small {
+  display: block;
+}
+.draft button {
+  color: var(--brand);
+}
+.settings dl div {
+  justify-content: space-between;
+  margin: 6px 0;
+}
+.settings dd {
+  color: var(--ink);
+  margin: 0;
+  text-align: right;
+}
+.dark {
+  color-scheme: dark;
+  --ink: #edf2ff;
+  --secondary: #b6c5df;
+  --brand: #94b3ff;
+  --hover: #bad0ff;
+  --selected: #283e69;
+  --line: #313e53;
+  --surface: #1c273a;
+  --slate-2: #151f31;
+  --slate-3: #23334c;
+  --slate-7: #485876;
+  --slate-8: #77859e;
+  background: #121a29;
+  color: var(--ink);
+}
+.dark :is(header, nav, footer, .protect, button) {
+  background: #121a29;
+  color: var(--ink);
+}
+.dark button:disabled {
+  color: var(--slate-8);
+}
+.dark button.primary {
+  background: #2755e7;
+  color: white;
+}
+.dark button.primary:enabled:hover {
+  background: #3863ec;
+}
+.dark :is(.filename, nav, .pagination, .privacy-status, .preferences button) {
+  color: var(--secondary);
+}
+.dark :is(.protect-action, .file-choice, input) {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+.dark main {
+  background: #0a101c;
+}
+.dark aside button {
+  background: transparent;
+  color: var(--secondary);
+}
+.dark aside .on,
+.dark .protect .key-download {
+  color: var(--brand);
+}
+.dark .reader {
+  color-scheme: dark;
+}
+.dark .pdfViewer {
+  color-scheme: light;
+  color: #101a31;
+}
+.dark .protect-switch button {
+  background: transparent;
+}
+.dark .protect-switch button[aria-pressed="true"] {
+  background: var(--selected);
+}
+@media (max-width: 960px) {
+  .preferences {
+    padding-left: 4px;
+  }
+  header {
+    gap: 6px;
+    padding-inline: 14px;
+  }
+  nav .toolbar-center button[aria-pressed] {
+    padding: 0 8px;
+  }
+  .toolbar-start hr {
+    margin: 0 3px;
+  }
+}
+@media (max-width: 800px) {
+  .reader .pdfViewer {
+    padding-top: 16px;
+    --page-margin: 0 auto 16px;
+  }
+  header {
+    padding-inline: 10px;
+    gap: 4px;
+  }
+  .toolbar-start hr {
+    display: none;
+  }
+  .preferences button {
+    width: 32px;
+  }
+  footer [role="status"] {
+    max-width: 100%;
+  }
+}
+@media (max-width: 630px) {
+  header {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    padding: 8px 10px;
+    gap: 5px;
+  }
+  header .wordmark {
+    font-size: 17px;
+    gap: 4px;
+  }
+  header button.primary {
+    padding-inline: 7px;
+  }
+  .preferences {
+    grid-column: 3;
+    grid-row: 1;
+    padding: 0;
+    border: 0;
+    justify-content: flex-end;
+  }
+  .preferences button {
+    min-height: 32px;
+    width: 34px;
+  }
+  .filename {
+    display: flex;
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+    justify-content: center;
+    gap: 4px;
+  }
+  .filename svg {
+    display: none;
+  }
+  header button.unlocked {
+    grid-column: 2/4;
+    grid-row: 2;
+  }
+  header:has(.unlocked) .primary {
+    grid-row: 3;
+    grid-column: 1/4;
+  }
+  .find-input {
+    flex: 1;
+  }
+  .find-input svg {
+    display: none;
+  }
+  .find-input input {
+    font-size: 14px;
+  }
+  .find-input span {
+    font-size: 11px;
+  }
+  nav .find {
+    padding-top: 5px;
+  }
+}
+@media (max-width: 383px) {
+  .toolbar-start {
+    gap: 0;
+  }
+  .toolbar-end {
+    gap: 0;
+  }
+  nav .toolbar-center button[aria-pressed] {
+    padding: 0 4px;
+  }
+  header .open,
+  header .export,
+  header .protect-action {
+    padding: 0 4px;
+  }
+  .privacy-status {
+    font-size: 10px;
+  }
+}

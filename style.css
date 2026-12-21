@@ -10,7 +10,7 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.workspace svg {
+.workspace :is(header, nav, footer, dialog, .reader-warning) svg {
   width: 18px;
   height: 18px;
   flex: none;
@@ -144,7 +144,7 @@ nav hr {
   border-right: 1px solid var(--line);
 }
 nav .toggle {
-  margin-right: 14px;
+  margin-right: 0;
 }
 .note {
   grid-column: 1/-1;
@@ -163,12 +163,12 @@ nav .toggle {
   cursor: text;
   font-weight: 400;
 }
-section {
+.desk {
   min-height: 0;
   display: flex;
 }
 aside,
-main {
+.reader {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -198,14 +198,6 @@ aside {
   line-height: 18px;
   color: var(--secondary);
 }
-canvas {
-  display: block;
-  margin: auto;
-  box-shadow:
-    0 2px 4px #0d224209,
-    0 8px 25px #0d224213,
-    0 0 0 1px #192c460b;
-}
 aside button {
   width: 138px;
   flex-direction: column;
@@ -218,6 +210,9 @@ aside button {
   background: none;
 }
 aside canvas {
+  width: 112px;
+  display: block;
+  margin: auto;
   box-shadow:
     0 1px 4px #17203917,
     0 0 0 1px #17203922;
@@ -236,9 +231,10 @@ main {
   flex: 1;
   min-width: 0;
   background: #e9edf4;
-  padding: 30px;
+  position: relative;
+  overflow: hidden;
 }
-main:focus-visible {
+.reader:focus-visible {
   outline-offset: -3px;
 }
 footer {
@@ -246,7 +242,7 @@ footer {
   border-bottom: 0;
   min-height: 42px;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(178px, 1fr) minmax(0, auto) minmax(156px, 1fr);
   color: var(--secondary);
   font-size: 12px;
   padding-right: 14px;
@@ -327,9 +323,7 @@ footer {
     min-height: 38px;
     min-width: 36px;
   }
-  main {
-    padding: 16px;
-  }
+
   footer {
     min-height: 40px;
     grid-template-columns: 1fr auto;
@@ -358,38 +352,6 @@ footer {
   header button.primary {
     font-size: 12px;
     padding: 0 8px;
-  }
-}
-@media (max-width: 516px) {
-  header {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    padding: 9px 10px;
-  }
-  header .wordmark {
-    min-height: 28px;
-  }
-  .filename {
-    display: flex;
-    justify-content: flex-end;
-    font-size: 12px;
-    grid-column: 2/4;
-    border: none;
-    padding-left: 0;
-  }
-  header button.primary {
-    padding-inline: 7px;
-  }
-  header button {
-    font-size: 12px;
-  }
-  header button:last-child:not(.primary) {
-    grid-column: 2/4;
-    grid-row: 2;
-  }
-  header:has(button:last-child:not(.primary)) .primary {
-    grid-row: 3;
-    grid-column: 1/4;
   }
 }
 @media (max-width: 383px) {

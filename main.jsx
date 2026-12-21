@@ -1,8 +1,6 @@
-import React, { useState as state, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import * as js from "pdfjs-dist";
-import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { PDFDocument, rgb, degrees } from "pdf-lib";
+import { PDFDocument, rgb, degrees, BlendMode } from "pdf-lib";
 import {
   FileText,
   PanelLeft,
@@ -23,168 +21,297 @@ import {
   ShieldCheck,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  ChevronDown,
+  Search,
+  Moon,
+  Sun,
+  Settings2,
+  X,
+  HardDrive,
+  CircleAlert,
 } from "lucide-react";
-import "./brand.css";
-import "./style.css";
+import { useReader, openDocument } from "./reader";
+import { useOffline } from "./offline";
+import { readDraft, saveDraft, deleteDraft } from "./drafts";
+import ReaderSettings from "./ReaderSettings";
+import Thumbnail from "./Thumbnail";
 import ProtectionDialog from "./ProtectionDialog";
 import { download } from "./download";
-js.GlobalWorkerOptions.workerSrc = worker;
-function Sheet({ doc, n, zoom = 0, edit, onWidth }) {
-  const ref = useRef();
+import "./brand.css";
+import "./style.css";
+import "./reader.css";
+
+function preference(name, fallback) {
+  try {
+    return localStorage.getItem("nubo-" + name) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function usePreference(name, fallback) {
+  const [value, set] = useState(() => preference(name, fallback) === "true");
+  return [
+    value,
+    (next) => {
+      set(next);
+      try {
+        localStorage.setItem("nubo-" + name, String(next));
+      } catch {
+        /* Session only. */
+      }
+    },
+  ];
+}
+const initialZoom = () => (window.innerWidth < 720 ? "fit" : 1);
+const draftFailure =
+  "Draft could not be saved. Storage may be full or another tab changed this draft. Automatic saving stopped. Export a copy now.";
+const tools = [
+  ["Read", MousePointer2],
+  ["Add note", Type],
+  ["Highlight", Highlighter],
+];
+
+function App() {
+  const [data, setData] = useState(null);
+  const [mode, tool] = useState("Read");
+  const [note, setNote] = useState("My note");
+  const [busy, setBusy] = useState(false);
+  const [thumbnails, setThumbnails] = useState(true);
+  const [zoom, setZoom] = useState(initialZoom);
+  const [dark, setDark] = usePreference("dark", "false");
+  const [continuous, setContinuous] = usePreference("scroll", "true");
+  const [search, setSearch] = useState(false);
+  const [query, setQuery] = useState("");
+  const [settings, setSettings] = useState(false);
+  const [warning, setWarning] = useState("");
+  const [protection, setProtection] = useState(null);
+  const [downloaded, setDownloaded] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const file = useRef(null);
+  const findField = useRef(null);
+  const reader = useReader(data, continuous, zoom, query);
+  const offline = useOffline();
+  const { doc, name, list, i, draft } = data || {};
+  const { page, go, scale, container } = reader;
+  const dirty = !!doc && list[i] !== data.original && list[i] !== downloaded;
+  const unsaved = dirty && !draft;
+
   useEffect(() => {
-    let active = true,
-      task;
-    doc
-      .getPage(n)
-      .then((p) => {
-        if (!active) return;
-        const c = ref.current,
-          v = p.getViewport({ scale: 1 }),
-          s = zoom || 112 / v.width;
-        onWidth?.(v.width);
-        c.view = p.getViewport({ scale: s });
-        c.width = c.view.width * 2;
-        c.height = c.view.height * 2;
-        c.style.width = c.view.width + "px";
-        task = p.render({
-          canvasContext: c.getContext("2d"),
-          viewport: p.getViewport({ scale: s * 2 }),
+    let active = true;
+    (async () => {
+      try {
+        const response = await fetch("./Guide.pdf");
+        if (!response.ok) throw Error();
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const doc = await openDocument(bytes);
+        if (!active) return doc.loadingTask.destroy();
+        setData({
+          doc,
+          name: "Guide.pdf",
+          list: [bytes],
+          original: bytes,
+          i: 0,
+          start: 1,
         });
-        return task.promise;
-      })
-      .catch((e) => {
-        if (active) alert(e.message);
-      });
+      } catch {
+        if (active) setLoadError(true);
+      }
+    })();
     return () => {
       active = false;
-      task?.cancel();
     };
-  }, [doc, n, zoom, onWidth]);
-  return <canvas ref={ref} onClick={edit} />;
-}
-function App() {
-  const [data, set] = state(null),
-    [n, page] = state(1),
-    [z, zoom] = state(1),
-    [mode, tool] = state("Read"),
-    [str, input] = state("My note"),
-    [busy, lock] = state(false);
-  const [thumbnails, toggleThumbnails] = state(true);
-  const [fitWidth, setFitWidth] = state(window.innerWidth < 720);
-  const [pageWidth, setPageWidth] = state(null);
-  const [available, setAvailable] = state(null);
-  const [protection, setProtection] = state(null);
-  const file = useRef(),
-    area = useRef();
-  const { doc, name, list, i } = data || {};
+  }, []);
+
   useEffect(() => {
-    if (!doc) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setAvailable(entry.contentRect.width),
-    );
-    observer.observe(area.current);
-    return () => observer.disconnect();
-  }, [doc]);
-  const scale =
-    fitWidth && available && pageWidth ? Math.min(available / pageWidth, 3) : z;
-  function adjustZoom(delta) {
-    setFitWidth(false);
-    zoom(Math.max(0.25, Math.min(3, scale + delta)));
-  }
-  async function show(bytes, name, list, i, num, unlocked = data?.unlocked) {
-    const doc = await js.getDocument({
-      data: bytes.slice(),
-      isEvalSupported: false,
-    }).promise;
-    set({ doc, name, list, i, unlocked });
-    page(Math.min(num, doc.numPages));
-  }
-  useEffect(
-    () => () => {
-      doc?.loadingTask.destroy();
-    },
-    [doc],
-  );
-  useEffect(() => {
-    area.current?.scrollTo(0, 0);
-  }, [n]);
-  async function run(f) {
-    lock(true);
+    if (!unsaved && !busy) return;
+    function warn(event) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved, busy]);
+
+  async function run(action) {
+    if (busy) return;
+    setBusy(true);
     try {
-      await f();
+      await action();
     } catch (e) {
       alert(
-        "Could not complete this action. Check that the PDF is valid and has no password. " +
-          e.message,
+        /WinAnsi/.test(e.message)
+          ? "This note contains unsupported characters. Try Latin text."
+          : "Could not complete this action. Check that the PDF is valid and has no password. " +
+              e.message,
       );
     } finally {
-      lock(false);
+      setBusy(false);
     }
   }
-  async function replaceDocument(bytes, filename, unlocked) {
-    await show(bytes, filename, [bytes], 0, 1, unlocked);
+  function closeSearch() {
+    setQuery("");
+    setSearch(false);
+  }
+  function showSearch() {
     tool("Read");
-    input("My note");
-    setFitWidth(window.innerWidth < 720);
-    zoom(1);
+    setSearch(true);
+    findField.current?.focus();
+    findField.current?.select();
+  }
+  function choose(next) {
+    if (next === "Highlight" && highlight()) return;
+    if (next === "Add note") closeSearch();
+    tool(next);
   }
   function canReplace() {
     return (
-      !data?.i || confirm("Open another file and discard your current edits?")
+      !unsaved || confirm("Open another file and discard your current edits?")
     );
+  }
+  async function replaceDocument(
+    bytes,
+    filename,
+    unlocked = false,
+    saved = null,
+  ) {
+    const nextDoc = await openDocument(bytes);
+    setData({
+      doc: nextDoc,
+      name: filename,
+      list: [bytes],
+      i: 0,
+      unlocked,
+      start: Math.min(saved?.page || 1, nextDoc.numPages),
+      original: saved ? null : bytes,
+      draft: saved,
+    });
+    setWarning("");
+    setDownloaded(null);
+    setSettings(false);
+    setZoom(initialZoom());
+    closeSearch();
+    tool("Read");
+    setNote("My note");
   }
   function open(f) {
     if (!f) return;
-    if (/\.age$/i.test(f.name)) {
-      setProtection({ file: f });
-    } else if (canReplace()) {
+    if (/\.age$/i.test(f.name)) setProtection({ file: f });
+    else if (canReplace())
       run(async () =>
-        replaceDocument(new Uint8Array(await f.arrayBuffer()), f.name, false),
+        replaceDocument(new Uint8Array(await f.arrayBuffer()), f.name),
       );
+  }
+
+  async function persist(next, number) {
+    if (next.unlocked) return next;
+    try {
+      const draft = await saveDraft(next, number);
+      setWarning("");
+      return { ...next, draft };
+    } catch {
+      setWarning(draftFailure);
+      return { ...next, draft: null };
     }
   }
-  useEffect(() => {
-    fetch("./Guide.pdf")
-      .then((r) => r.blob())
-      .then((b) => open(new File([b], "Guide.pdf")));
-  }, []);
-  function change(fn) {
-    run(async () => {
-      const d = await PDFDocument.load(list[i]);
-      fn(d.getPage(n - 1), d);
-      const b = await d.save();
-      const history = [...list.slice(0, i + 1), b].slice(-16);
-      await show(b, name, history, history.length - 1, n);
+  function enableDraft() {
+    return run(async () => setData(await persist(data, page)));
+  }
+  function restore(saved) {
+    if (!canReplace()) return;
+    return run(async () => {
+      try {
+        await replaceDocument(await readDraft(saved), saved.name, false, saved);
+      } catch {
+        setWarning(
+          "Could not restore this draft. Close and reopen settings to refresh the list.",
+        );
+      }
     });
   }
-  function edit(e) {
-    if (mode === "Read" || busy) return;
-    const v = e.target.view;
-    if (!v) return;
-    const [x, y] = v.convertToPdfPoint(
-      e.nativeEvent.offsetX,
-      e.nativeEvent.offsetY,
-    );
-    change((p) => {
-      const angle = p.getRotation().angle;
-      if (mode === "Add note")
-        p.drawText(str, {
-          x,
-          y,
-          size: 16,
-          rotate: degrees(angle),
-          color: rgb(0.06, 0.18, 0.45),
-        });
-      else
-        p.drawRectangle({
-          x,
-          y,
-          width: 135,
-          height: 17,
-          rotate: degrees(angle),
-          color: rgb(1, 0.82, 0),
-          opacity: 0.42,
-        });
+  function remove(saved) {
+    if (
+      !confirm(
+        "Delete this local draft and stop saving it? Your exported files will stay on your device.",
+      )
+    )
+      return;
+    return run(async () => {
+      try {
+        await deleteDraft(saved);
+        if (draft?.id === saved.id) setData({ ...data, draft: null });
+        setWarning("");
+      } catch {
+        setWarning(
+          "Could not delete the draft. Refresh the list and try again.",
+        );
+      }
+    });
+  }
+  async function show(history, index, preservePosition = true) {
+    const nextDoc = await openDocument(history[index]);
+    const position = preservePosition
+      ? { top: container.current.scrollTop, left: container.current.scrollLeft }
+      : null;
+    const next = {
+      ...data,
+      doc: nextDoc,
+      list: history,
+      i: index,
+      start: Math.min(page, nextDoc.numPages),
+      position,
+    };
+    setData(draft ? await persist(next, next.start) : next);
+  }
+  function change(fn, preservePosition) {
+    run(async () => {
+      const pdf = await PDFDocument.load(list[i]);
+      fn(pdf);
+      const bytes = await pdf.save();
+      const history = [...list.slice(0, i + 1), bytes].slice(-16);
+      await show(history, history.length - 1, preservePosition);
+    });
+  }
+  function undo() {
+    if (i > 0) run(() => show(list, i - 1));
+  }
+  function redo() {
+    if (i + 1 < list.length) run(() => show(list, i + 1));
+  }
+
+  function highlight() {
+    if (busy) return false;
+    const marks = reader.selection();
+    if (!marks.length) return false;
+    window.getSelection().removeAllRanges();
+    closeSearch();
+    change((pdf) => {
+      for (const { index, ...rect } of marks) {
+        pdf
+          .getPage(index)
+          .drawRectangle({
+            ...rect,
+            color: rgb(1, 0.84, 0.12),
+            opacity: 0.42,
+            blendMode: BlendMode.Multiply,
+          });
+      }
+    });
+    return true;
+  }
+  function addNote(event) {
+    const element = event.target.closest(".page");
+    if (!element || mode !== "Add note" || !note.trim() || busy) return;
+    const { x, y, index } = reader.point(element, event.clientX, event.clientY);
+    change((pdf) => {
+      const p = pdf.getPage(index);
+      p.drawText(note, {
+        x,
+        y,
+        size: 16,
+        rotate: degrees(p.getRotation().angle),
+        color: rgb(0.06, 0.18, 0.45),
+      });
     });
   }
   function save() {
@@ -198,22 +325,98 @@ function App() {
       name.replace(/\.pdf$/i, "") + "-edited.pdf",
       "application/pdf",
     );
+    setDownloaded(list[i]);
   }
-  if (!doc) return <p>Loading Nubo PDF…</p>;
-  return (
-    <fieldset disabled={busy} className="workspace">
-      <header>
-        <a
-          className="wordmark"
-          href="./"
-          onClick={(e) => {
-            if (
-              data.i &&
-              !confirm("Return home and discard your current edits?")
-            )
-              e.preventDefault();
+  function adjustZoom(delta) {
+    setZoom(Math.max(0.25, Math.min(3, scale + delta)));
+  }
+  useEffect(() => {
+    function keydown(e) {
+      if (
+        !doc ||
+        busy ||
+        settings ||
+        protection ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.altKey
+      )
+        return;
+      const key = e.key.toLowerCase();
+      const editing = e.target.matches("input,textarea,[contenteditable=true]");
+      const command = e.metaKey || e.ctrlKey;
+      if (key === "escape") {
+        if (search) closeSearch();
+        else tool("Read");
+        container.current.focus();
+        return;
+      }
+      if (editing && !(command && ["s", "o", "f"].includes(key))) return;
+      const commands = {
+        f: showSearch,
+        o: () => file.current.click(),
+        s: save,
+        z: e.shiftKey ? redo : undo,
+        y: redo,
+        "+": () => adjustZoom(0.25),
+        "=": () => adjustZoom(0.25),
+        "-": () => adjustZoom(-0.25),
+        0: () => setZoom(1),
+      };
+      const letters = {
+        r: () => choose("Read"),
+        n: () => choose("Add note"),
+        h: () => choose("Highlight"),
+        arrowleft: () => go(page - 1),
+        arrowright: () => go(page + 1),
+        home: () => go(1),
+        end: () => go(doc.numPages),
+      };
+      const action = command ? commands[key] : !e.shiftKey && letters[key];
+      if (action) {
+        e.preventDefault();
+        action();
+      }
+    }
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  });
+
+  const picker = (
+    <input
+      hidden
+      type="file"
+      accept=".pdf,.age"
+      ref={file}
+      onChange={(e) => {
+        open(e.target.files[0]);
+        e.target.value = "";
+      }}
+    />
+  );
+  if (!doc)
+    return loadError ? (
+      <div className="load-error">
+        <p>Could not load the example. Open a PDF from your device.</p>
+        <input
+          type="file"
+          accept=".pdf"
+          onChange={(e) => {
+            const f = e.target.files[0];
+            if (f)
+              run(async () =>
+                replaceDocument(new Uint8Array(await f.arrayBuffer()), f.name),
+              );
           }}
-        >
+        />
+      </div>
+    ) : (
+      <p className="load-error">Loading Nubo PDF…</p>
+    );
+  return (
+    <fieldset disabled={busy} className={"workspace" + (dark ? " dark" : "")}>
+      <header>
+        <a className="wordmark" href="./">
           <img src="./brand/nubo.svg" alt="" />
           <b>
             Nubo <em>PDF</em>
@@ -222,19 +425,14 @@ function App() {
         <div className="filename">
           <FileText aria-hidden="true" />
           <span title={name}>{name}</span>
+          {unsaved && (
+            <i title="Unexported changes" aria-label="Unexported changes" />
+          )}
         </div>
-        <input
-          hidden
-          type="file"
-          accept=".pdf,.age"
-          ref={file}
-          onChange={(e) => {
-            open(e.target.files[0]);
-            e.target.value = "";
-          }}
-        />
+        {picker}
         <button
-          title="Open a PDF or an encrypted .age file"
+          className="open"
+          title="Open PDF (Ctrl O)"
           onClick={() => file.current.click()}
         >
           <FolderOpen />
@@ -244,12 +442,33 @@ function App() {
           className={data.unlocked ? "primary" : "protect-action"}
           onClick={() => setProtection({})}
         >
-          <LockKeyhole /> Protect
+          <LockKeyhole />
+          Protect
         </button>
-        <button className={data.unlocked ? "" : "primary"} onClick={save}>
+        <button
+          className={data.unlocked ? "export unlocked" : "export primary"}
+          onClick={save}
+          title="Download a copy (Ctrl S)"
+        >
           <Download />
           {data.unlocked ? "Export unencrypted PDF" : "Export PDF"}
         </button>
+        <div className="preferences">
+          <button
+            title={dark ? "Light mode" : "Dark mode"}
+            aria-label={dark ? "Light mode" : "Dark mode"}
+            onClick={() => setDark(!dark)}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+          <button
+            title="Reader settings and local drafts"
+            aria-label="Reader settings"
+            onClick={() => setSettings(true)}
+          >
+            <Settings2 />
+          </button>
+        </div>
       </header>
       <nav aria-label="PDF tools">
         <div className="toolbar-start">
@@ -258,42 +477,48 @@ function App() {
             aria-pressed={thumbnails}
             title="Page thumbnails"
             className="toggle"
-            onClick={() => toggleThumbnails(!thumbnails)}
+            onClick={() => setThumbnails(!thumbnails)}
           >
             <PanelLeft />
           </button>
           <button
-            className="icon"
-            title="Undo"
+            title="Find (Ctrl F)"
+            aria-label="Find"
+            aria-pressed={search}
+            onClick={search ? closeSearch : showSearch}
+          >
+            <Search />
+          </button>
+          <hr />
+          <button
+            title="Undo (Ctrl Z)"
             aria-label="Undo"
             disabled={!list[i - 1]}
-            onClick={() => run(() => show(list[i - 1], name, list, i - 1, n))}
+            onClick={undo}
           >
             <Undo2 />
           </button>
           <button
-            className="icon"
-            title="Redo"
+            title="Redo (Ctrl Shift Z)"
             aria-label="Redo"
             disabled={!list[i + 1]}
-            onClick={() => run(() => show(list[i + 1], name, list, i + 1, n))}
+            onClick={redo}
           >
             <Redo2 />
           </button>
         </div>
         <div className="toolbar-center">
-          {[
-            ["Read", MousePointer2],
-            ["Add note", Type],
-            ["Highlight", Highlighter],
-          ].map(([m, I]) => (
+          {tools.map(([m, Icon]) => (
             <button
               key={m}
+              title={m + " (" + (m === "Add note" ? "N" : m[0]) + ")"}
               aria-pressed={mode === m}
-              className={mode === m ? "on" : ""}
-              onClick={() => tool(m)}
+              onMouseDown={(e) => {
+                if (m === "Highlight") e.preventDefault();
+              }}
+              onClick={() => choose(m)}
             >
-              <I />
+              <Icon />
               {m}
             </button>
           ))}
@@ -302,9 +527,10 @@ function App() {
             title="Rotate page clockwise"
             aria-label="Rotate page clockwise"
             onClick={() =>
-              change((p) =>
-                p.setRotation(degrees((p.getRotation().angle + 90) % 360)),
-              )
+              change((pdf) => {
+                const p = pdf.getPage(page - 1);
+                p.setRotation(degrees((p.getRotation().angle + 90) % 360));
+              }, false)
             }
           >
             <RotateCw />
@@ -315,7 +541,7 @@ function App() {
             disabled={doc.numPages === 1}
             onClick={() =>
               confirm("Delete this page?") &&
-              change((p, d) => d.removePage(n - 1))
+              change((pdf) => pdf.removePage(page - 1), false)
             }
           >
             <Trash2 />
@@ -334,10 +560,7 @@ function App() {
             className="scale"
             aria-label="Reset zoom"
             title="Reset zoom"
-            onClick={() => {
-              setFitWidth(false);
-              zoom(1);
-            }}
+            onClick={() => setZoom(1)}
           >
             {Math.round(scale * 100)}%
           </button>
@@ -353,8 +576,8 @@ function App() {
           <button
             title="Fit to width"
             aria-label="Fit to width"
-            aria-pressed={fitWidth}
-            onClick={() => setFitWidth(!fitWidth)}
+            aria-pressed={zoom === "fit"}
+            onClick={() => setZoom(zoom === "fit" ? 1 : "fit")}
           >
             <Maximize2 />
           </button>
@@ -366,15 +589,62 @@ function App() {
               <input
                 autoFocus
                 aria-label="Note text"
-                value={str}
+                value={note}
                 onFocus={(e) => e.target.select()}
-                onChange={(e) => input(e.target.value)}
+                onChange={(e) => setNote(e.target.value)}
               />
             </label>
           </div>
         )}
+        {search && (
+          <div className="find" role="search">
+            <div className="find-input">
+              <Search />
+              <input
+                ref={findField}
+                autoFocus
+                aria-label="Find in document"
+                placeholder="Find in document"
+                value={query}
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    reader.nextMatch(e.shiftKey);
+                  }
+                }}
+              />
+              <span aria-live="polite">{reader.matches}</span>
+            </div>
+            <button
+              aria-label="Previous match"
+              title="Previous match"
+              disabled={!query.trim()}
+              onClick={() => reader.nextMatch(true)}
+            >
+              <ChevronUp />
+            </button>
+            <button
+              aria-label="Next match"
+              title="Next match"
+              disabled={!query.trim()}
+              onClick={() => reader.nextMatch(false)}
+            >
+              <ChevronDown />
+            </button>
+            <button
+              aria-label="Close search"
+              title="Close search"
+              onClick={closeSearch}
+            >
+              <X />
+            </button>
+          </div>
+        )}
       </nav>
-      <section>
+      <section className="desk">
         {thumbnails && (
           <aside aria-label="Page thumbnails">
             <div className="pages-label">
@@ -382,42 +652,71 @@ function App() {
             </div>
             {Array.from(
               { length: Math.min(9, doc.numPages) },
-              (_, j) => j + Math.max(1, Math.min(n - 4, doc.numPages - 8)),
+              (_, j) => j + Math.max(1, Math.min(page - 4, doc.numPages - 8)),
             ).map((j) => (
-              <button
+              <Thumbnail
                 key={j}
-                aria-label={`Go to page ${j}`}
-                aria-current={j === n ? "page" : undefined}
-                className={j === n ? "on" : ""}
-                onClick={() => page(j)}
-              >
-                <Sheet doc={doc} n={j} />
-                {j}
-              </button>
+                doc={doc}
+                number={j}
+                active={j === page}
+                onClick={() => go(j)}
+              />
             ))}
           </aside>
         )}
-        <main
-          aria-label={`Page ${n} of ${doc.numPages}`}
-          tabIndex={0}
-          ref={area}
-          style={{ cursor: mode === "Read" ? "auto" : "crosshair" }}
-        >
-          <Sheet
-            doc={doc}
-            n={n}
-            zoom={scale}
-            edit={edit}
-            onWidth={setPageWidth}
-          />
+        <main aria-label={`Page ${page} of ${doc.numPages}`}>
+          <div
+            className={"reader" + (mode === "Add note" ? " placing" : "")}
+            ref={container}
+            tabIndex={0}
+            onClick={addNote}
+            onMouseUp={(e) => {
+              if (mode === "Highlight" && e.button === 0) highlight();
+            }}
+          >
+            <div className="pdfViewer" />
+          </div>
+          {(warning || reader.renderError) && (
+            <div className="reader-warning" role="alert">
+              <CircleAlert />
+              {warning || reader.renderError}
+              {warning && (
+                <button
+                  aria-label="Dismiss warning"
+                  onClick={() => setWarning("")}
+                >
+                  <X />
+                </button>
+              )}
+            </div>
+          )}
         </main>
       </section>
       <footer>
-        <div className="privacy-status">
+        <button
+          className="privacy-status"
+          onClick={() => setSettings(true)}
+          title="Reader settings and local drafts"
+        >
           {data.unlocked ? (
             <>
               <LockKeyholeOpen />
               Unlocked in this tab
+            </>
+          ) : draft ? (
+            <>
+              <HardDrive />
+              Draft saved
+            </>
+          ) : unsaved ? (
+            <>
+              <CircleAlert />
+              Unexported edits
+            </>
+          ) : downloaded === list[i] ? (
+            <>
+              <Download />
+              Export requested
             </>
           ) : (
             <>
@@ -425,36 +724,45 @@ function App() {
               Processed on this device
             </>
           )}
-        </div>
+        </button>
         <span role="status">
           {mode === "Read"
             ? ""
             : mode === "Add note"
               ? "Click the page to place your note."
-              : "Click where the highlight should start."}
+              : "Drag over text or select it and tap Highlight."}
         </span>
         <div className="pagination">
           <button
             title="Previous page"
             aria-label="Previous page"
-            disabled={n === 1}
-            onClick={() => page(n - 1)}
+            disabled={page === 1}
+            onClick={() => go(page - 1)}
           >
             <ChevronLeft />
           </button>
           <span>
-            Page {n} of {doc.numPages}
+            Page {page} of {doc.numPages}
           </span>
           <button
             title="Next page"
             aria-label="Next page"
-            disabled={n === doc.numPages}
-            onClick={() => page(n + 1)}
+            disabled={page === doc.numPages}
+            onClick={() => go(page + 1)}
           >
             <ChevronRight />
           </button>
         </div>
       </footer>
+      {settings && (
+        <ReaderSettings
+          {...{ offline, data, busy, warning, continuous, setContinuous }}
+          onClose={() => setSettings(false)}
+          onEnable={enableDraft}
+          onDelete={remove}
+          onRestore={restore}
+        />
+      )}
       {protection && (
         <ProtectionDialog
           pdf={list[i]}

@@ -4,6 +4,15 @@ Our first goal is to help people review contracts, study materials, and forms ac
 
 The [README](README.md) lists what works today. The proposals below include both existing features to protect and work still to do. The linked sources describe product capabilities and restrictions. We still need user research to learn how often people encounter each problem.
 
+## Release roadmap
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1 · 0.2 | Select and copy text, find passages, highlight selected ranges, scroll continuously, switch themes, use keyboard shortcuts, recover opted-in drafts and reopen the reader offline | Implemented in the web prototype. See the [usage and limits](README.md). |
+| 2 · 0.3 | Original text and image editing, forms, handwritten signatures, page assembly, compression and OCR | Planned |
+| 3 · 0.4 | Secure redaction, metadata cleanup, signature verification, key management and an independent security review | Planned |
+| 4 · 1.0 | Desktop distribution, verified updates, localization and launch. Investigate [blockchain concepts, post-quantum signatures and a separate cryptocurrency feasibility study](docs/phase-4-security.md). | Planned. Security research is exploratory. |
+
 ## P0 · Protect work and remove barriers to review
 
 | Problem | Proposed approach | How to verify |
@@ -12,9 +21,9 @@ The [README](README.md) lists what works today. The proposals below include both
 | [Acrobat desktop](https://helpx.adobe.com/acrobat/system-requirements.html) and [SumatraPDF](https://www.sumatrapdfreader.org/free-pdf-reader) have different platform requirements. People who switch systems may need multiple tools. | Maintain one web app with the same tests on Windows, macOS, and Linux. Evaluate an installable web app later. | Export the same sample on all three systems and compare page count, text, and note positions. |
 | People may expect a text tool to replace the original text. [Apple Preview](https://support.apple.com/guide/preview/annotate-a-pdf-prvw11580/mac) distinguishes annotations from content edits. | Use **Add note** for placing text. Give any future content editor a separate control. | Ask five participants what will happen before they place a note. Record how many expect the original text to remain. |
 | [Digital signatures](https://helpx.adobe.com/acrobat/kb/edit-signed-PDF.html) may limit edits. Saving changes can invalidate them. | Detect signatures before editing, open signed files in read-only mode, and suggest requesting an unsigned original. | Test signed and unsigned files. Block edits to signed copies without claiming to verify signature validity. |
-| Closing the tab loses edits that have not been exported. | Show pending changes, warn before leaving, and offer optional local recovery with a way to delete drafts. | Close the tab after adding two notes. Verify that a saved draft can be restored and permanently discarded. |
-| The viewer renders pages as images, so readers cannot select or search text. | Add a PDF.js text layer, keyboard navigation, search that handles accents, and highlights based on text selection. | Find “daylight” in the sample, copy a sentence, and highlight two lines at 150% zoom. Test “café” in an accented sample and check the export in another reader. |
-| Some teams may prohibit sending files to external services. | Keep processing on the device and support offline use after installation. | Disable the network, reopen the app, then open, edit, and export a local file. Check that no document data leaves the device. |
+| Without a draft, closing a tab can discard edits. | Keep the unexported indicator, exit warning and per-document draft controls. | Close the tab after adding two notes. Verify that a saved draft can be restored and permanently discarded. |
+| Image-only scans lack searchable text. | Retain PDF.js selection, keyboard navigation, accent-insensitive search and range highlighting for text PDFs. Add OCR for image-only pages in Phase 2. | Find “daylight” in the sample, copy a sentence, and highlight two lines at 150% zoom. Test “café” in an accented sample and check the export in another reader. |
+| Some teams may prohibit sending files to external services. | Keep processing on the device and retain offline use after the app assets finish caching. | Disable the network, reopen the app, then open, edit, and export a local file. Check that no document data leaves the device. |
 
 ## P1 · Speed up frequent tasks
 

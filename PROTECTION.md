@@ -25,7 +25,7 @@ Only one recipient is supported per export. If you encrypt for another person, y
 
 ## After unlocking
 
-The PDF is readable in the tab, and its edit history stays in memory. To save changes with protection, choose **Protect → Encrypt** again and verify the recipient. **Export unencrypted PDF** explicitly asks for confirmation. Close the tab when done. Nubo provides no guarantee of secure memory erasure.
+The PDF is readable in the tab, and its edit history stays in memory. Nubo disables local drafts for the unlocked document. Protecting a copy of a regular PDF leaves any previously enabled, unencrypted browser drafts intact. Use **Reader settings** to remove those drafts separately. To save changes with protection, choose **Protect → Encrypt** again and verify the recipient. **Export unencrypted PDF** explicitly asks for confirmation. Close the tab when done. Nubo provides no guarantee of secure memory erasure.
 
 Anyone with the public key can create an encrypted file for that recipient. Successful decryption establishes neither sender identity nor the safety of the embedded document. Open files only from trusted sources.
 

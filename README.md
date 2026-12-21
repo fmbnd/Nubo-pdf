@@ -4,7 +4,7 @@
 
 Read, annotate, and export PDFs in your browser. Nubo PDF processes your documents on your device. You can use it without an account or uploading your files.
 
-This is an open-source web prototype under the [ISC license](LICENSE). Native desktop installers are not available yet.
+Nubo PDF 0.2 is an open-source web prototype under the [ISC license](LICENSE). Native desktop installers are not available yet.
 
 ## Run locally
 
@@ -25,13 +25,21 @@ Open the local address printed in the terminal and choose **Open editor**. To st
 
 The editor opens [Form and Light](public/Guide.pdf), a three-page sample PDF. Choose **Open PDF** to work on a file from your device.
 
-1. Use the page thumbnails or the **Previous page** and **Next page** buttons to navigate. On larger screens you can hide the thumbnails. **Fit to width** adjusts the page to the available space.
-2. Select **Add note**, type a note in the toolbar, and click where it should appear.
-3. Select **Highlight** and click where the yellow strip should start. The strip has a fixed width.
-4. Use **Undo** and **Redo** to review changes. You can also rotate or delete pages.
-5. Choose **Export PDF** to download a copy. For example, `Guide.pdf` becomes `Guide-edited.pdf`.
+1. Scroll continuously or switch to one page at a time in **Reader settings**. Use the thumbnails or arrows to navigate. **Fit to width** adjusts the page to your screen.
+2. Press **Ctrl F** to find a word. Search ignores case and accents. Use **Enter** and **Shift Enter** to move between matches. Try “daylight” in the sample.
+3. Select text and copy it with **Ctrl C**. To mark a passage, select it and choose **Highlight** or press **H**. With a mouse, you can also choose **Highlight** first and drag over the text.
+4. Choose **Add note**, type a note and click the page to place it. Undo, redo, rotate and delete are available in the toolbar.
+5. Choose **Export PDF** to request a download. Check your downloads before closing the tab. For example, `Guide.pdf` becomes `Guide-edited.pdf`.
 
-**Export before closing or refreshing the tab.** Nubo PDF keeps up to 16 versions in memory. Closing the tab discards your edits.
+Use **Dark mode** to dim the interface while preserving the page colors. The theme and scrolling preferences are remembered in this browser when local storage is available. Find all keyboard shortcuts in **Reader settings**. Use Command instead of Ctrl on macOS.
+
+## Drafts and offline access
+
+**Drafts are off by default for each document.** Choose **Reader settings → Enable drafts for this PDF** to save a full, unencrypted copy in this browser’s IndexedDB. Nubo saves the latest version and page after each completed edit. **Draft saved** confirms the local write. Open **Reader settings → Restore** after a reload. Use the trash icon to delete a draft and stop saving it. Anyone with access to this browser profile may be able to read these copies.
+
+The undo history stays in memory and covers up to 16 versions. Recovering a draft starts a new history. Nubo warns when a draft write fails or another tab changed the draft. Export a separate copy in that case. Browser storage can be cleared or evicted. Drafts are disabled for documents unlocked in Nubo. Closing the tab without a draft or an export can lose edits.
+
+**Offline use** works in a production build over HTTPS or localhost. Open the editor online once and wait for **Offline ready** in **Reader settings**. Reopen the same editor address in the same browser profile. The service worker caches only the published app files and the example PDF. Personal documents are excluded from this cache. After an update, close all tabs for this site and reopen the editor to load the new version.
 
 ## Protect a copy (experimental)
 
@@ -47,7 +55,8 @@ The editor opens [Form and Light](public/Guide.pdf), a three-page sample PDF. Ch
 
 - Use small, unsigned PDFs without passwords. Editing a signed file can invalidate its digital signatures.
 - Notes add text to the page. The original text stays in place.
-- The viewer renders pages as images. Text selection and search are still on the [roadmap](PRODUCT.md).
+- Selection and search require a usable text layer. Image-only scans need OCR, planned for [Phase 2](PRODUCT.md). Text order and alignment depend on the PDF. Notes currently use a Latin font.
+- Highlights and notes are embedded in page content. They cannot be edited as standalone comments after export.
 - **Never use highlights or notes to redact sensitive information.** The underlying content remains recoverable.
 
 ## Host the website and editor
@@ -56,6 +65,10 @@ Run `npm ci` and `npm run build` with Node.js 24. Serve the contents of `dist/` 
 
 - On [Cloudflare Pages](https://developers.cloudflare.com/pages/get-started/git-integration/), connect the repository, use `npm run build` and set the output directory to `dist`. For a manual deployment, [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) accepts a ZIP with `index.html` at its root. Choose Git integration from the start if you want automatic updates.
 - On [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), select GitHub Actions as the publishing source and configure a Pages workflow to build the project and upload `dist/` as the Pages artifact. The existing test workflow only checks the build.
+
+## Roadmap
+
+See the [four phases](PRODUCT.md) and the [Phase 4 research proposal](docs/phase-4-security.md) on verifiable revision histories and post-quantum signatures. The reader has no blockchain or cryptocurrency dependency.
 
 ## Test and contribute
 
@@ -66,7 +79,7 @@ npx playwright install chromium
 npm test
 ```
 
-The test opens the editor from the home page, checks the thumbnail and zoom controls, navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. The protection tests check that a protected copy reopens byte for byte. They also cover an incorrect passphrase, a mismatched key, a modified file and rejection of classic-only public keys. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.
+The suite builds the production site and opens the editor from the home page, checks the thumbnail and zoom controls, navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. It also exercises search, selection, keyboard shortcuts, dark mode, draft restoration and offline export. The protection tests check that a protected copy reopens byte for byte. They also cover an incorrect passphrase, a mismatched key, a modified file and rejection of classic-only public keys. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.
 
 To [report a bug](https://github.com/fmbnd/Nubo-pdf/issues/new), include your operating system, browser version, steps to reproduce, expected result, and actual result. Only share sample files with fictional data.
 

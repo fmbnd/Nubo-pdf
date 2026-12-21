@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
-import { createServer } from "vite";
+import { preview } from "vite";
+import { testReader, testOffline } from "./test-reader.mjs";
 
-const server = await createServer({ server: { port: 5278, strictPort: true } });
+const server = await preview({ preview: { port: 5278, strictPort: true } });
 let browser;
 try {
-  await server.listen();
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM,
     args: ["--enable-unsafe-swiftshader"],
@@ -37,11 +37,11 @@ try {
   await button("Page thumbnails").click();
   await button("Fit to width").click();
   await page.waitForFunction(
-    () => document.querySelector("main canvas").clientWidth > 600,
+    () => document.querySelector("main canvas")?.clientWidth > 600,
   );
   await button("Reset zoom").click();
   await page.waitForFunction(
-    () => document.querySelector("main canvas").clientWidth === 600,
+    () => document.querySelector("main canvas")?.clientWidth === 600,
   );
   await button("Next page").click();
   await page.getByRole("main", { name: "Page 2 of 3" }).waitFor();
@@ -49,12 +49,28 @@ try {
   await button("Delete page").click();
   assert.deepEqual(prompts, ["Delete this page?"]);
 
-  const canvas = page.locator("main canvas");
+  const paper = page.locator(".reader .page").first();
   await button("Add note").click();
   await page.getByLabel("Note text").fill("Review 01");
-  await canvas.click({ position: { x: 59, y: 105 } });
+  await paper.click({ position: { x: 59, y: 105 } });
   await button("Highlight").click();
-  await canvas.click({ position: { x: 46, y: 644 } });
+  const passage = page
+    .locator(".textLayer")
+    .getByText("The shape of daylight", { exact: true })
+    .first();
+  await passage.scrollIntoViewIfNeeded();
+  const box = await passage.boundingBox();
+  await page.mouse.move(box.x + 1, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2, {
+    steps: 10,
+  });
+  await page.mouse.up();
+  await page.waitForFunction(
+    () =>
+      !document.querySelector("fieldset").disabled &&
+      document.getSelection().isCollapsed,
+  );
   await button("Undo").click();
   await button("Redo").click();
   const downloaded = page.waitForEvent("download");
@@ -76,7 +92,12 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(prompts, ["Delete this page?"]);
-  await testProtection(browser, "http://localhost:5278/editor.html");
+  await page.close();
+  const url = "http://localhost:5278/editor.html";
+  await testReader(browser, url);
+  await testOffline(browser, url);
+  await testProtection(browser, url);
+  console.log("Document protection passed");
 } finally {
   await browser?.close();
   await server.close();

@@ -80,6 +80,7 @@ export async function testProtection(browser, url) {
   assert.ok(sealed.buffer.includes("-> mlkem768x25519 "));
   assert.ok(!sealed.buffer.includes("%PDF-"));
   await button("Close protection").click();
+  await button("Rotate page clockwise").click();
   await page.locator("header input[type=file]").setInputFiles(sealed);
   await page.getByLabel("Encrypted private key").setInputFiles(key);
   const secret = page.getByLabel("Private key passphrase");
@@ -90,6 +91,10 @@ export async function testProtection(browser, url) {
   await secret.fill(password);
   await button("Unlock PDF").click();
   await page.getByText("Unlocked in this tab").waitFor();
+  await button("Reader settings").click();
+  await page.getByText("Drafts are disabled for unlocked files.").waitFor();
+  assert.equal(await button("Enable drafts for this PDF").count(), 0);
+  await button("Close settings").click();
   const reopened = await download("Export unencrypted PDF");
   assert.deepEqual(reopened.buffer, edited.buffer);
   assert.deepEqual(prompts, [
