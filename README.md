@@ -2,6 +2,8 @@
 
 # Nubo PDF
 
+[Try the public 0.2 alpha](https://nubo-pdf.boundlessllama6.chatgpt.site) · [Open the editor](https://nubo-pdf.boundlessllama6.chatgpt.site/editor.html) · [Report a problem](https://github.com/fmbnd/Nubo-pdf/issues/new)
+
 Read, annotate, and export PDFs in your browser. Nubo PDF processes your documents on your device. You can use it without an account or uploading your files.
 
 Nubo PDF 0.2 is an open-source web prototype under the [ISC license](LICENSE). Native desktop installers are not available yet.
