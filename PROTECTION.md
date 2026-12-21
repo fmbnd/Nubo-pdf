@@ -1,0 +1,52 @@
+# Protecting a PDF in Nubo
+
+**Experimental.** Try the included sample first. This integration has functional tests and has not had an independent security audit. Keep a separate secure backup of anything important.
+
+## Choose the right file
+
+| File | What to do with it |
+| --- | --- |
+| `Nubo-public-….txt` | Give this public key to people who want to send you files. Verify its fingerprint separately. |
+| `Nubo-private-….key.age` | Keep this encrypted private key secret. Back it up separately from the passphrase. Never send it with a document. |
+| `Protected.pdf.age` | Share this encrypted copy with the intended recipient. It contains the current PDF, including edits. Rename it if needed, keeping the .age extension. A filename may reveal sensitive information. |
+| `*.pdf` | A regular export is readable by anyone with the file. Protecting a copy leaves the original, older exports and backups as they were. |
+
+## First use
+
+1. Run a trusted build on localhost or over HTTPS. Open **Protect → Create keys**.
+2. Use a long random passphrase from a password manager. Nubo requires at least 16 characters. Length alone cannot guarantee strength.
+3. Select **Generate key pair**. Download your encrypted private key first and then your public key. Check both files before closing the dialog. Save a backup of your encrypted private key outside the downloads folder.
+4. Under **Encrypt**, choose your own public key. Check its fingerprint against the one shown during key creation. Choose **Encrypt copy → Download encrypted copy**.
+5. Under **Unlock**, choose the encrypted PDF, your encrypted private key and its passphrase. You can also open an .age file with **Open PDF**. Check the document and your edits.
+
+To receive a document, share **only your public key**. To send a document, select the recipient’s public key. Verify the complete fingerprint with them through a separate trusted channel, such as an in-person comparison. The fingerprint is the SHA-256 digest of the trimmed, UTF-8 public key string. The short suffix in each key filename helps pair the files. Always compare the full fingerprint.
+
+Only one recipient is supported per export. If you encrypt for another person, your own key cannot reopen their copy. Make a separate protected copy for yourself if needed.
+
+## After unlocking
+
+The PDF is readable in the tab, and its edit history stays in memory. To save changes with protection, choose **Protect → Encrypt** again and verify the recipient. **Export unencrypted PDF** explicitly asks for confirmation. Close the tab when done. Nubo provides no guarantee of secure memory erasure.
+
+Anyone with the public key can create an encrypted file for that recipient. Successful decryption establishes neither sender identity nor the safety of the embedded document. Open files only from trusted sources.
+
+## Format and limitations
+
+- [age-encryption](https://github.com/FiloSottile/typage) implements the [age file format](https://c2sp.org/age). Nubo accepts one native hybrid public key starting with `age1pq1`. Nubo excludes classic-only recipients from this export option. The file uses authenticated encryption and a hybrid ML-KEM-768 + X25519 recipient. [NIST FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) standardizes ML-KEM. This does not certify Nubo or guarantee immunity to future attacks.
+- A separate passphrase-encrypted age file protects the private identity. Nubo uses the library’s scrypt defaults. Only import your own trusted key files. A weak passphrase can put the private key at risk. Neither the app nor its maintainers can reset a passphrase or restore a lost key.
+- Nubo processes the files locally and does not persist keys or passphrases in browser storage. Browser downloads, password managers, device backups, malware and compromised app code are outside this protection. Review which folders your device syncs.
+- The encrypted copy conceals the PDF content and its embedded metadata. File size, format and external filename remain visible. Encryption does not remove sensitive information from the document, sign it or prevent the recipient from making copies.
+- Use small PDFs. The editor keeps document versions in memory. Password protection of the private key can also use hundreds of megabytes of temporary memory. The encrypted file is a binary age container, separate from the PDF password feature in other readers.
+
+## Open without Nubo
+
+Use [age 1.3 or later](https://github.com/FiloSottile/age/releases/tag/v1.3.0) with hybrid support. Substitute the actual private key filename and choose a new output file in a secure location. The tool prompts for the key passphrase.
+
+```sh
+age -d -i Nubo-private-EXAMPLE.key.age -o recovered.pdf Protected.pdf.age
+```
+
+The output is a plaintext PDF. To encrypt a PDF for a Nubo public key using the age command line, run the following.
+
+```sh
+age -R Nubo-public-EXAMPLE.txt -o Protected.pdf.age original.pdf
+```

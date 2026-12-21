@@ -1,5 +1,7 @@
 # Nubo PDF
 
+**Your documents. Your control.**
+
 Read, annotate, and export PDFs in your browser. Nubo PDF processes your documents on your device. You can use it without an account or uploading your files.
 
 This is an open-source web prototype under the [ISC license](LICENSE). Native desktop installers are not available yet.
@@ -29,6 +31,16 @@ The app opens a [three-page sample PDF](public/Guide.pdf). Choose **Open PDF** t
 
 **Export before closing or refreshing the tab.** Nubo PDF keeps up to 16 versions in memory. Closing the tab discards your edits.
 
+## Protect a copy (experimental)
+
+**Export PDF** downloads a regular, unencrypted PDF. For an encrypted copy, choose **Protect** over HTTPS or on localhost. Nubo uses the open [age format](https://age-encryption.org/) with hybrid post-quantum encryption (ML-KEM-768 and X25519).
+
+1. For personal use, select **Create keys**. Use a unique, randomly generated passphrase. Download both keys and keep the encrypted private key separate from your passphrase. When sending to someone else, ask for their public key instead.
+2. Under **Encrypt**, select the recipient’s public key file. Compare the full fingerprint with them through a trusted channel. Select **Encrypt copy**, then **Download encrypted copy**.
+3. Test **Unlock** with the downloaded `Protected.pdf.age`, the matching encrypted private key and its passphrase. Only the key holder can do this. Ordinary PDF viewers need the decrypted PDF.
+
+**Keep a backup.** Nubo cannot recover a lost key or passphrase. The original PDF and previous exports remain unchanged. Read the [protection guide](PROTECTION.md) before relying on this experimental feature.
+
 ## Current limitations
 
 - Use small, unsigned PDFs without passwords. Editing a signed file can invalidate its digital signatures.
@@ -45,7 +57,7 @@ npx playwright install chromium
 npm test
 ```
 
-The test navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.
+The test navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. The protection tests check that a protected copy reopens byte for byte. They also cover an incorrect passphrase, a mismatched key, a modified file and rejection of classic-only public keys. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.
 
 To [report a bug](https://github.com/fmbnd/Nubo-pdf/issues/new), include your operating system, browser version, steps to reproduce, expected result, and actual result. Only share sample files with fictional data.
 

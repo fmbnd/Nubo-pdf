@@ -5,6 +5,8 @@ import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { PDFDocument, rgb, degrees } from "pdf-lib";
 import {
   Layers,
+  LockKeyhole,
+  LockKeyholeOpen,
   FolderOpen,
   Download,
   MousePointer2,
@@ -21,6 +23,8 @@ import {
   ChevronRight,
 } from "lucide-react";
 import "./style.css";
+import ProtectionDialog from "./ProtectionDialog";
+import { download } from "./download";
 js.GlobalWorkerOptions.workerSrc = worker;
 function Sheet({ doc, n, zoom = 0, edit }) {
   const ref = useRef();
@@ -61,15 +65,16 @@ function App() {
     [mode, tool] = state("Read"),
     [str, input] = state("My note"),
     [busy, lock] = state(false);
+  const [protection, setProtection] = state(null);
   const file = useRef(),
     area = useRef();
   const { doc, name, list, i } = data || {};
-  async function show(bytes, name, list, i, num) {
+  async function show(bytes, name, list, i, num, unlocked = data?.unlocked) {
     const doc = await js.getDocument({
       data: bytes.slice(),
       isEvalSupported: false,
     }).promise;
-    set({ doc, name, list, i });
+    set({ doc, name, list, i, unlocked });
     page(Math.min(num, doc.numPages));
   }
   useEffect(
@@ -94,18 +99,26 @@ function App() {
       lock(false);
     }
   }
+  async function replaceDocument(bytes, filename, unlocked) {
+    await show(bytes, filename, [bytes], 0, 1, unlocked);
+    tool("Read");
+    input("My note");
+    zoom(1);
+  }
+  function canReplace() {
+    return (
+      !data?.i || confirm("Open another file and discard your current edits?")
+    );
+  }
   function open(f) {
-    if (
-      !f ||
-      (data?.i && !confirm("Open another file and discard your current edits?"))
-    )
-      return;
-    run(async () => {
-      let b = new Uint8Array(await f.arrayBuffer());
-      await show(b, f.name, [b], 0, 1);
-      tool("Read");
-      zoom(1);
-    });
+    if (!f) return;
+    if (/\.age$/i.test(f.name)) {
+      setProtection({ file: f });
+    } else if (canReplace()) {
+      run(async () =>
+        replaceDocument(new Uint8Array(await f.arrayBuffer()), f.name, false),
+      );
+    }
   }
   useEffect(() => {
     fetch("/Guide.pdf")
@@ -152,13 +165,16 @@ function App() {
     });
   }
   function save() {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob([list[i]], { type: "application/pdf" }),
+    if (
+      data.unlocked &&
+      !confirm("Export an unencrypted PDF? Anyone with this copy can read it.")
+    )
+      return;
+    download(
+      list[i],
+      name.replace(/\.pdf$/i, "") + "-edited.pdf",
+      "application/pdf",
     );
-    a.download = name.replace(/\.pdf$/i, "") + "-edited.pdf";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
   if (!doc) return <p>Loading Nubo PDF…</p>;
   return (
@@ -171,20 +187,29 @@ function App() {
         <input
           hidden
           type="file"
-          accept=".pdf"
+          accept=".pdf,.age"
           ref={file}
           onChange={(e) => {
             open(e.target.files[0]);
             e.target.value = "";
           }}
         />
-        <button onClick={() => file.current.click()}>
+        <button
+          title="Open a PDF or an encrypted .age file"
+          onClick={() => file.current.click()}
+        >
           <FolderOpen />
           Open PDF
         </button>
-        <button className="primary" onClick={save}>
+        <button
+          className={data.unlocked ? "primary" : "protect-action"}
+          onClick={() => setProtection({})}
+        >
+          <LockKeyhole /> Protect
+        </button>
+        <button className={data.unlocked ? "" : "primary"} onClick={save}>
           <Download />
-          Export PDF
+          {data.unlocked ? "Export unencrypted PDF" : "Export PDF"}
         </button>
       </header>
       <nav aria-label="PDF tools">
@@ -292,8 +317,17 @@ function App() {
         </main>
       </section>
       <footer>
-        <ShieldCheck />
-        Processed on this device
+        {data.unlocked ? (
+          <>
+            <LockKeyholeOpen />
+            Unlocked in this tab
+          </>
+        ) : (
+          <>
+            <ShieldCheck />
+            Processed on this device
+          </>
+        )}
         <span role="status">
           {mode === "Read"
             ? ""
@@ -319,6 +353,17 @@ function App() {
           <ChevronRight />
         </button>
       </footer>
+      {protection && (
+        <ProtectionDialog
+          pdf={list[i]}
+          initialFile={protection.file}
+          onClose={() => setProtection(null)}
+          onUnlock={async (bytes) => {
+            if (canReplace())
+              await replaceDocument(bytes, "Unlocked.pdf", true);
+          }}
+        />
+      )}
     </fieldset>
   );
 }

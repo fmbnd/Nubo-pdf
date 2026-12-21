@@ -2,3 +2,7 @@ node_modules/
 .npm-cache/
 dist/
 __pycache__/
+
+# Keep local protected documents and keys out of the repository.
+*.age
+Nubo-public-*.txt

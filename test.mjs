@@ -1,3 +1,4 @@
+import { testProtection } from "./test-protection.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
@@ -61,6 +62,7 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(prompts, ["Delete this page?"]);
+  await testProtection(browser, "http://localhost:5278");
 } finally {
   await browser?.close();
   await server.close();
