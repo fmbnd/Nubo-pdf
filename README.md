@@ -39,19 +39,30 @@ Use **Dark mode** to dim the interface while preserving the page colors. The the
 
 Open **Tools** in the editor. Start with the sample or a disposable, unsigned copy. Changes go into the current document history. Use **Undo** to reverse an edit and **Export PDF** to save a separate copy. Inspect the result in a second viewer before sharing.
 
-![The development preview showing the seven tools in the PDF editor](docs/editor-tools.png)
+![The development preview showing the eight tools in the PDF editor](docs/editor-tools.png)
 
 | Tool | Try it | Limits |
 | --- | --- | --- |
-| Edit text | On page 1 of the sample, select “Form and Light” and replace it with “Light”. | One existing text object at a time. The tool checks the space and reads the saved text back. Complex layouts, font subsets and text drawn as outlines may be unsupported. |
+| Edit text | On page 1 of the sample, select “Form and Light” and replace it with “Light”. | Check **Preview change** before applying. The editor verifies the font name, embedding status, size, color and position when reopening the edit. An optional uniform reduction of up to 15% can accommodate slightly longer text. Font subsets and complex layouts may prevent edits. |
 | Fill forms | Update text, checkboxes, radio buttons and single-choice dropdowns. | Supports common AcroForm fields. Skips password and read-only fields. XFA forms are unsupported. |
 | Sign | Draw with a mouse, finger or stylus, adjust the width and click the page. | Places an image of your handwriting. It supplies no digital certificate or identity verification. |
-| Add image | Select a PNG or JPEG up to 15 MB and click to place it. | Re-encodes images at up to 2,048 pixels on the longer side. Existing images cannot be edited in place. |
+| Add image | Select a PNG or JPEG up to 15 MB and click to place it. | Re-encodes images at up to 2,048 pixels on the longer side. |
+| Edit image | Select a picture by number, preview its location, then move it or select a replacement and choose **Apply image edit**. | Edits one occurrence at a time. Positive offsets move right and down in points. Replacements fit inside the frame without stretching. Groups, clipping paths and tagged images may be unavailable. Existing OCR text stays in place. |
 | Organize pages | Move the current page, append a PDF or keep a range such as `1, 3-5`. | Extraction can discard bookmarks and metadata. Nubo rejects interactive forms as sources for append and extraction. |
-| Recognize text | Choose Portuguese or English and review the text from a scanned page. | Exports plain text for one page. Check names, dates and amounts. The PDF remains unchanged. |
+| Recognize text | Choose Portuguese or English. Recognize one page or scan the document, then review each transcript. | Download plain text per page or make the scans searchable. A document scan skips pages that already contain text. |
 | Compress PDF | Check for savings and accept the smaller copy. | Repackages PDF objects. Image quality stays the same and scan sizes may barely change. |
 
-The editor uses [PDFium](https://www.embedpdf.com/docs/pdfium/introduction) for text changes, [pdf-lib](https://pdf-lib.js.org/) for document editing and [Tesseract.js](https://github.com/naptha/tesseract.js) for optical character recognition (OCR). The build includes the OCR engine and [English and Portuguese language data](https://github.com/naptha/tessdata) for offline use. See [third-party notices](public/licenses/).
+The editor uses [PDFium](https://www.embedpdf.com/docs/pdfium/introduction) for text and image changes, [pdf-lib](https://pdf-lib.js.org/) for document editing and [Tesseract.js](https://github.com/naptha/tesseract.js) for optical character recognition (OCR). The build includes the OCR engine and [English and Portuguese language data](https://github.com/naptha/tessdata) for offline use. See [third-party notices](public/licenses/).
+
+### Make a scan searchable
+
+1. Choose **Tools → Recognize text**. Pick the language printed on the scan, then **Recognize page** or **Recognize document**. The document option processes one page at a time.
+2. Check each page with **Review page**. Verify names, dates, amounts and accents against the image. On each line, correct spelling in place or delete stray words. Preserve the line breaks. Use **Restore text** if the result cannot be aligned.
+3. Choose **Make page searchable** or the corresponding multi-page button. Press **Ctrl F** or **Command F** to check the result. Use **Undo** to remove this change or **Export PDF** to keep it. **Download text** exports a separate unencrypted transcript of the selected page.
+
+Anyone who can open the exported PDF can extract its OCR text, including your corrections. Editing a picture leaves any earlier text layer in the file. A text layer is unsuitable for redaction. The current implementation supports Western European text through the PDF WinAnsi encoding. Unsupported characters require correction or a plain-text download.
+
+See [editing checks and remaining review work](docs/editing-quality.md) for reproducible cases and limits.
 
 ## Drafts and offline access
 
@@ -75,7 +86,7 @@ The undo history stays in memory and covers up to 16 versions. Recovering a draf
 
 - Use small, unsigned PDFs without passwords. Editing a signed file can invalidate its digital signatures.
 - Notes add text to the page. The original text stays in place.
-- Selection and search require a usable text layer. **Recognize text** produces a separate transcript for scans. It does not add a searchable layer. Text order and alignment depend on the PDF. Notes currently use a Latin font.
+- Selection and search require a usable text layer. **Recognize text** can add a layer to scans. A mixed page with existing text is skipped to avoid duplicates. Text order and alignment depend on the PDF. Notes currently use a Latin font.
 - Highlights and notes are embedded in page content. They cannot be edited as standalone comments after export.
 - **Never use these tools for redaction.** Earlier revisions, hidden objects and metadata may still contain private information.
 
@@ -99,7 +110,7 @@ npx playwright install chromium
 npm test
 ```
 
-The suite builds the production site and opens the editor from the home page, checks the thumbnail and zoom controls, navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. It also exercises search, selection, keyboard shortcuts, dark mode, draft restoration and offline export. The [editing tests](test-editing.mjs) use an offline browser to check replacement and overflow handling, page order, exported form values, signatures, images, compression and two OCR languages on an image-only PDF. The protection tests check that a protected copy reopens byte for byte. They also cover an incorrect passphrase, a mismatched key, a modified file and rejection of classic-only public keys. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.
+The suite builds the production site and opens the editor from the home page, checks the thumbnail and zoom controls, navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. It also exercises search, selection, keyboard shortcuts, dark mode, draft restoration and offline export. The [editing tests](test-editing.mjs) use an offline browser to check replacement and overflow handling, page order, exported form values, signatures, images, compression and two OCR languages, repeated image resources, rotated scans, search after reloading an export and duplicate layer prevention. The protection tests check that a protected copy reopens byte for byte. They also cover an incorrect passphrase, a mismatched key, a modified file and rejection of classic-only public keys. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.
 
 To [report a bug](https://github.com/fmbnd/Nubo-pdf/issues/new), include your operating system, browser version, steps to reproduce, expected result, and actual result. Only share sample files with fictional data.
 

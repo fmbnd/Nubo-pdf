@@ -1,9 +1,7 @@
 import { createWorker } from "tesseract.js";
+import { transcript } from "./search-layer";
 
-export async function recognize(doc, number, code, signal, progress) {
-  if (!["por", "eng"].includes(code)) throw Error("Unsupported OCR language.");
-  const page = await doc.getPage(number);
-  signal.throwIfAborted();
+async function readPage(page, worker, signal) {
   const size = page.getViewport({ scale: 1 });
   const scale = Math.min(
     3,
@@ -18,52 +16,91 @@ export async function recognize(doc, number, code, signal, progress) {
     viewport,
     canvasContext: canvas.getContext("2d"),
   });
-  let worker, timer, fail;
+  const cancel = () => task.cancel();
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    await task.promise;
+    signal.throwIfAborted();
+    const { data } = await worker.recognize(
+      canvas,
+      {},
+      { text: true, blocks: true },
+    );
+    return transcript(data, viewport);
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    canvas.width = canvas.height = 0;
+  }
+}
+
+// Reuse one local worker and render one page at a time. A document pass
+// skips existing text layers, including ones added by an earlier OCR pass.
+export async function recognize(doc, number, code, signal, progress) {
+  if (!["por", "eng"].includes(code)) throw Error("Unsupported OCR language.");
+  signal.throwIfAborted();
+  const path = new URL("./ocr/", location.href).href;
+  let worker,
+    timer,
+    fail,
+    current = number || 1,
+    finished = false;
   const failure = new Promise((_, reject) => {
     fail = reject;
   });
-  const cancel = () => {
-    task.cancel();
-    fail(new Error("Recognition canceled."));
-  };
+  const cancel = () => fail(new Error("Recognition canceled."));
   signal.addEventListener("abort", cancel, { once: true });
-  try {
-    await Promise.race([task.promise, failure]);
-    signal.throwIfAborted();
-    const path = new URL("./ocr/", location.href).href;
-    // The library can report a model loading error via the callback without
-    // rejecting initialization. Keep the dialog responsive in that case.
+  const timed = (promise) => {
+    clearTimeout(timer);
     timer = setTimeout(
       () => fail(Error("Recognition timed out. Try a smaller page.")),
       120000,
     );
-    const initializing = createWorker(code, 1, {
-      workerPath: path + "worker.min.js",
-      corePath: path + "tesseract-core-lstm.wasm.js",
-      workerBlobURL: false,
-      cacheMethod: "none",
-      langPath: path,
-      logger: ({ status, progress: part }) => {
-        if (!signal.aborted && status === "recognizing text")
-          progress(Math.round(part * 100));
-      },
-      errorHandler: () =>
-        fail(Error("Could not read this page with the local OCR model.")),
-    });
-    initializing.then(
-      (w) => {
-        if (signal.aborted) w.terminate();
-      },
-      () => {},
-    );
-    worker = await Promise.race([initializing, failure]);
-    signal.throwIfAborted();
-    const result = await Promise.race([worker.recognize(canvas), failure]);
-    return result.data.text.trim();
+    return Promise.race([promise, failure]);
+  };
+  try {
+    const scans = [];
+    let skipped = 0;
+    for (; current <= (number || doc.numPages); current++) {
+      signal.throwIfAborted();
+      progress(current, 0);
+      const page = await timed(doc.getPage(current));
+      const content = await timed(page.getTextContent());
+      const hasText = content.items.some((item) => item.str?.trim());
+      if (hasText && !number) {
+        skipped++;
+        continue;
+      }
+      if (!worker) {
+        const initializing = createWorker(code, 1, {
+          workerPath: path + "worker.min.js",
+          corePath: path + "tesseract-core-lstm.wasm.js",
+          workerBlobURL: false,
+          cacheMethod: "none",
+          langPath: path,
+          logger: ({ status, progress: part }) => {
+            if (!signal.aborted && status === "recognizing text")
+              progress(current, Math.round(part * 100));
+          },
+          errorHandler: () =>
+            fail(Error("Could not read this page with the local OCR model.")),
+        });
+        initializing.then(
+          (w) => {
+            if (finished) w.terminate();
+          },
+          () => {},
+        );
+        worker = await timed(initializing);
+      }
+      signal.throwIfAborted();
+      const scan = await timed(readPage(page, worker, signal));
+      if (scan.text) scans.push({ ...scan, number: current, hasText });
+    }
+    return { scans, skipped };
   } finally {
+    finished = true;
     clearTimeout(timer);
     signal.removeEventListener("abort", cancel);
     await worker?.terminate();
-    canvas.width = canvas.height = 0;
   }
 }

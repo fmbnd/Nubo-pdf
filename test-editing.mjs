@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { PDFDocument, PDFName } from "pdf-lib";
+import { degrees, PDFDocument, PDFName } from "pdf-lib";
 
 const asFile = (name, data, mimeType = "application/pdf") => ({
   name,
@@ -102,6 +102,21 @@ export async function testEditing(browser, url) {
     await label("Replacement").fill("Form and Light and a much longer title");
     await click("Replace text");
     await page.getByText(/exceeds its original space/).waitFor();
+    await page.getByText("Inter-Heading", { exact: true }).waitFor();
+    await label("Allow up to 15%").check();
+    await label("Replacement").fill("Form and Light 1");
+    await click("Preview change");
+    await page.getByText("Preview · Page 1").waitFor();
+    await page.getByText(/61 → 56/).waitFor();
+    await page.waitForFunction(
+      () => document.querySelector(".page-proof canvas")?.width > 300,
+    );
+    await click("Replace text");
+    await heading("Form and Light 1").waitFor();
+    await click("Undo");
+    await heading("Form and Light").waitFor();
+    await tool("Edit text");
+    await select.selectOption(title);
     await label("Replacement").fill("Light");
     await click("Replace text");
     await heading("Light").waitFor();
@@ -196,6 +211,60 @@ export async function testEditing(browser, url) {
     assert.equal(output.getForm().getTextField("Reviewer").getText(), "André");
     console.log("Handwritten signature and PNG placement passed");
 
+    // Two occurrences share one resource. The left one must remain red.
+    const [red, blue] = await page.evaluate(() =>
+      ["#ff0000", "#0000ff"].map((color) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 32;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 32, 32);
+        return canvas.toDataURL();
+      }),
+    );
+    const repeated = await PDFDocument.create();
+    const sheet = repeated.addPage([600, 300]);
+    const originalImage = await repeated.embedPng(red);
+    for (const x of [50, 300])
+      sheet.drawImage(originalImage, { x, y: 60, width: 150, height: 150 });
+    await load("repeated.pdf", await repeated.save());
+    await tool("Edit image");
+    await label("Current image").selectOption("1");
+    await label("Horizontal offset").fill("250");
+    await click("Apply image edit");
+    await page.getByText(/Keep the image inside/).waitFor();
+    await label("Horizontal offset").fill("100");
+    await label("Replacement image").setInputFiles(
+      asFile(
+        "blue.png",
+        Buffer.from(blue.split(",")[1], "base64"),
+        "image/png",
+      ),
+    );
+    await click("Preview change");
+    await page.getByText("Preview · Page 1").waitFor();
+    await page.waitForFunction(
+      () => document.querySelector(".page-proof canvas")?.width > 300,
+    );
+    await click("Apply image edit");
+    const imageCopy = await download("Export PDF");
+    await load("replaced.pdf", imageCopy);
+    await page.waitForFunction(() => {
+      const c = document.querySelector(".reader .page canvas");
+      if (!c) return false;
+      const ctx = c.getContext("2d");
+      const rgb = (x) =>
+        [
+          ...ctx.getImageData((c.width * x) / 600, c.height / 2, 1, 1).data,
+        ].slice(0, 3);
+      return (
+        rgb(100).join() === "255,0,0" &&
+        rgb(340).join() === "255,255,255" &&
+        rgb(500).join() === "0,0,255"
+      );
+    });
+    console.log("Image movement and single occurrence replacement passed");
+
     const imageOnly = await PDFDocument.create();
     const scan = imageOnly.addPage([600, 180]);
     scan.drawImage(await imageOnly.embedPng(png), {
@@ -204,7 +273,19 @@ export async function testEditing(browser, url) {
       width: 600,
       height: 180,
     });
-    await load("scan.pdf", await imageOnly.save());
+    const rotated = imageOnly.addPage([200, 620]);
+    rotated.setCropBox(10, 10, 180, 600);
+    rotated.setRotation(degrees(90));
+    rotated.drawImage(await imageOnly.embedPng(png), {
+      x: 190,
+      y: 10,
+      width: 600,
+      height: 180,
+      rotate: degrees(90),
+    });
+    imageOnly.addPage([600, 180]).drawText("Existing text", { x: 55, y: 120 });
+    const originalScan = await imageOnly.save();
+    await load("scan.pdf", originalScan);
     await tool("Recognize text");
     for (const language of ["por", "eng"]) {
       await label("Document language").selectOption(language);
@@ -214,7 +295,36 @@ export async function testEditing(browser, url) {
       assert.match(await result.inputValue(), /2026/);
       assert.match((await download("Download text")).toString(), /2026/);
     }
+    await label("Document language").selectOption("por");
+    await click("Recognize document");
+    await label("Review page").waitFor({ timeout: 90000 });
+    await page.getByText("Skipped 1 page with existing text.").waitFor();
+    await label("Recognized text").fill("Revisão extra 2026");
+    await click("Make 2 pages searchable");
+    await page.getByText(/Cannot align page 1/).waitFor();
+    await click("Restore text");
+    assert.match(await label("Recognized text").inputValue(), /2026/);
+    await label("Recognized text").fill("Revisão 2026");
+    await label("Review page").selectOption("1");
+    assert.match(await label("Recognized text").inputValue(), /2026/);
+    await label("Recognized text").fill("2026");
+    await click("Make 2 pages searchable");
+    const searchable = await download("Export PDF");
+    await load("searchable.pdf", searchable);
+    await click("Find");
+    const query = page.getByLabel("Find in document");
+    await query.fill("revisao");
+    await page.getByText("1 of 1", { exact: true }).waitFor();
+    await query.fill("2026");
+    await page.getByText("1 of 2", { exact: true }).waitFor();
+    await click("Close search");
+    await tool("Recognize text");
+    await click("Recognize document");
+    await page.getByText("All pages already contain text.").waitFor();
     await click("Close tools");
+    console.log(
+      "Searchable PDF, rotated crop, corrections and duplicate detection passed",
+    );
     console.log(
       "Offline Portuguese and English OCR on an image-only page passed",
     );

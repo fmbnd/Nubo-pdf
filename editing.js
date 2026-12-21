@@ -9,12 +9,12 @@ import {
 import wasm from "@embedpdf/pdfium/pdfium.wasm?url";
 
 // Use a separate worker for each action. Never send PDF bytes to a network API.
-export function textAction(bytes, page, edit, signal) {
+export function objectAction(kind, bytes, page, edit, signal) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./text.worker.js", import.meta.url), {
+    const worker = new Worker(new URL("./objects.worker.js", import.meta.url), {
       type: "module",
     });
-    const cancel = () => finish(null, "Text editing canceled.");
+    const cancel = () => finish(null, "Editing canceled.");
     const timer = setTimeout(
       () => finish(null, "This page took too long to process."),
       30000,
@@ -28,9 +28,9 @@ export function textAction(bytes, page, edit, signal) {
     }
     signal.addEventListener("abort", cancel, { once: true });
     worker.onmessage = (e) => finish(e.data.result, e.data.error);
-    worker.onerror = () =>
-      finish(null, "Could not load the local text editor.");
+    worker.onerror = () => finish(null, "Could not load the local PDF editor.");
     worker.postMessage({
+      kind,
       url: new URL(wasm, location.href).href,
       bytes,
       page,
@@ -146,7 +146,7 @@ export async function compress(bytes) {
   return result.length < bytes.length ? result : null;
 }
 
-export async function imageSource(file) {
+export async function imageSource(file, withPixels = false) {
   if (file.size > 15 * 1024 * 1024)
     throw Error("Use a PNG or JPEG under 15 MB.");
   if (!["image/png", "image/jpeg"].includes(file.type))
@@ -161,6 +161,15 @@ export async function imageSource(file) {
       .getContext("2d")
       .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     return {
+      ...(withPixels
+        ? {
+            width: canvas.width,
+            height: canvas.height,
+            pixels: canvas
+              .getContext("2d")
+              .getImageData(0, 0, canvas.width, canvas.height).data,
+          }
+        : {}),
       url: canvas.toDataURL(file.type, 0.92),
       ratio: canvas.height / canvas.width,
     };

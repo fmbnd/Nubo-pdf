@@ -1,31 +1,8 @@
-// This module runs in a disposable worker. A second pass reopens the result
-// to verify that the font can represent every replacement character.
+import { objects, sameNumbers } from "./pdf-objects.js";
 export function editText(lib, bytes, pageNumber, edit) {
+  const { inspect, bounds, save, matrix, position } = objects(lib, pageNumber);
   const m = lib.pdfium;
   const { malloc, free } = m.wasmExports;
-  function inspect(input, callback) {
-    const ptr = malloc(input.length);
-    let doc, page, text;
-    try {
-      m.HEAPU8.set(input, ptr);
-      doc = lib.FPDF_LoadMemDocument(ptr, input.length, "");
-      if (!doc) throw Error("Cannot open this PDF for text editing.");
-      if (lib.FPDF_GetSignatureCount(doc) > 0)
-        throw Error(
-          "This document contains digital signatures. Text editing is unavailable.",
-        );
-      page = lib.FPDF_LoadPage(doc, pageNumber - 1);
-      if (!page) throw Error("This page is unavailable.");
-      text = lib.FPDFText_LoadPage(page);
-      if (!text) throw Error("Unable to inspect this page.");
-      return callback(doc, page, text);
-    } finally {
-      if (text) lib.FPDFText_ClosePage(text);
-      if (page) lib.FPDF_ClosePage(page);
-      if (doc) lib.FPDF_CloseDocument(doc);
-      free(ptr);
-    }
-  }
   function read(obj, text) {
     const size = lib.FPDFTextObj_GetText(obj, text, 0, 0);
     if (size <= 2 || size > 65536) return "";
@@ -37,15 +14,36 @@ export function editText(lib, bytes, pageNumber, edit) {
       free(buffer);
     }
   }
-  function bounds(obj) {
-    const p = malloc(16);
+
+  function style(obj) {
+    const font = lib.FPDFTextObj_GetFont(obj);
+    if (!font) return null;
+    const size = lib.FPDFFont_GetBaseFontName(font, 0, 0);
+    if (size < 2 || size > 1024) return null;
+    const p = malloc(Math.max(16, size));
     try {
-      if (!lib.FPDFPageObj_GetBounds(obj, p, p + 4, p + 8, p + 12))
-        throw Error("This text has no editable bounds.");
-      return Array.from(m.HEAPF32.subarray(p / 4, p / 4 + 4));
+      if (!lib.FPDFFont_GetBaseFontName(font, p, size)) return null;
+      const name = m.UTF8ToString(p, size);
+      if (!lib.FPDFTextObj_GetFontSize(obj, p)) return null;
+      const points = m.HEAPF32[p / 4];
+      if (!lib.FPDFPageObj_GetFillColor(obj, p, p + 4, p + 8, p + 12))
+        return null;
+      const color = Array.from(m.HEAPU32.subarray(p / 4, p / 4 + 4));
+      const embedded = lib.FPDFFont_GetIsEmbedded(font);
+      return { name, points, color, embedded, matrix: matrix(obj) };
     } finally {
       free(p);
     }
+  }
+  function sameStyle(a, b) {
+    if (!a || !b) return a === b;
+    return (
+      a.name === b.name &&
+      a.embedded === b.embedded &&
+      Math.abs(a.points - b.points) < 0.01 &&
+      sameNumbers(a.color, b.color, 1) &&
+      sameNumbers(a.matrix, b.matrix)
+    );
   }
   function rows(page, text) {
     const entries = [];
@@ -58,27 +56,14 @@ export function editText(lib, bytes, pageNumber, edit) {
       )
         continue;
       const value = read(obj, text).trim();
-      if (value && !/[\n\r\0]/.test(value)) entries.push({ id, value });
+      if (value && !/[\n\r\0]/.test(value))
+        entries.push({ id, value, style: style(obj), bounds: bounds(obj) });
     }
     return entries;
   }
-  function save(doc) {
-    const writer = lib.PDFiumExt_OpenFileWriter();
-    let ptr;
-    try {
-      if (!lib.PDFiumExt_SaveAsCopy(doc, writer))
-        throw Error("Could not save the updated PDF.");
-      const size = lib.PDFiumExt_GetFileWriterSize(writer);
-      if (!size) throw Error("Empty PDF result.");
-      ptr = malloc(size);
-      lib.PDFiumExt_GetFileWriterData(writer, ptr, size);
-      return m.HEAPU8.slice(ptr, ptr + size);
-    } finally {
-      if (ptr) free(ptr);
-      lib.PDFiumExt_CloseFileWriter(writer);
-    }
-  }
-  let index, expected;
+  let index,
+    expected,
+    scale = 1;
   const result = inspect(bytes, (doc, page, text) => {
     const entries = rows(page, text);
     if (!edit) return entries;
@@ -86,8 +71,10 @@ export function editText(lib, bytes, pageNumber, edit) {
     const value = edit.value.trim();
     if (index < 0 || !value || /[\r\n\0]/.test(value))
       throw Error("Choose a single text run and enter one line.");
-    expected = entries.map((r) => r.value);
-    expected[index] = value;
+    expected = entries;
+    const selected = expected[index];
+    if (!selected.style) throw Error("Cannot verify the font of this text.");
+    selected.value = value;
     const obj = lib.FPDFPage_GetObject(page, edit.id);
     const before = bounds(obj);
     const size = 2 * (value.length + 1);
@@ -99,7 +86,22 @@ export function editText(lib, bytes, pageNumber, edit) {
     } finally {
       free(buf);
     }
-    const after = bounds(obj);
+    let after = bounds(obj);
+    const width = before[2] - before[0];
+    if (edit.fit && width > 0 && after[2] - after[0] > width + 2) {
+      scale = width / (after[2] - after[0]);
+      if (scale < 0.85)
+        throw Error(
+          "The text would need to shrink by more than 15%. Try shorter text.",
+        );
+      const adjusted = selected.style.matrix.map((v, i) =>
+        i < 4 ? v * scale : v,
+      );
+      position(obj, adjusted);
+      selected.style.matrix = adjusted;
+      after = bounds(obj);
+    }
+    selected.bounds = after;
     if (
       after[0] < before[0] - 2 ||
       after[2] > before[2] + 2 ||
@@ -116,11 +118,16 @@ export function editText(lib, bytes, pageNumber, edit) {
       const actual = rows(page, text);
       if (
         actual.length !== expected.length ||
-        actual.some((r, i) => r.value !== expected[i])
+        actual.some(
+          (r, i) =>
+            r.value !== expected[i].value ||
+            !sameStyle(r.style, expected[i].style) ||
+            !sameNumbers(r.bounds, expected[i].bounds, 0.1),
+        )
       )
         throw Error(
           "The font or layout changed during verification. The edit was canceled.",
         );
     });
-  return result;
+  return edit ? { bytes: result, scale } : result;
 }

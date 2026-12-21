@@ -8,26 +8,29 @@ import {
   FilePenLine,
   Signature,
   ImagePlus,
+  FileImage,
   ScanText,
   Archive,
   PanelsTopLeft,
 } from "lucide-react";
 import {
-  textAction,
   listFields,
   fillFields,
   organize,
   imageSource,
   compress,
 } from "./editing";
-import { download } from "./download";
+
 import "./toolbox.css";
+import ObjectEditor from "./ObjectEditor";
+import ScanEditor from "./ScanEditor";
 
 const tools = {
   text: [TextCursorInput, "Edit text", "Replace a line on this page"],
   form: [FilePenLine, "Fill forms", "Update PDF fields"],
   sign: [Signature, "Sign", "Draw a handwritten signature"],
   image: [ImagePlus, "Add image", "Place a PNG or JPEG"],
+  existing: [FileImage, "Edit image", "Move or replace an existing image"],
   pages: [Layers, "Organize pages", "Move, merge or extract pages"],
   ocr: [ScanText, "Recognize text", "Read a scan with local OCR"],
   compress: [Archive, "Compress PDF", "Optimize document structure"],
@@ -114,20 +117,15 @@ function SignaturePad({ onDraw }) {
 }
 
 function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
-  const [pending, setPending] = useState(kind === "text" || kind === "form");
+  const [pending, setPending] = useState(kind === "form");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [fields, setFields] = useState([]);
-  const [rows, setRows] = useState([]);
-  const [choice, setChoice] = useState(0);
-  const [value, setValue] = useState("");
   const [asset, setAsset] = useState(null);
   const [size, setSize] = useState(kind === "sign" ? 24 : 35);
   const [operation, setOperation] = useState("move");
   const [target, setTarget] = useState(String(page));
   const [other, setOther] = useState(null);
-  const [language, setLanguage] = useState("por");
-  const [result, setResult] = useState("");
   const [optimized, setOptimized] = useState(null);
   const [controller] = useState(() => new AbortController());
   const { signal } = controller;
@@ -149,12 +147,6 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
     }
   }
   useEffect(() => {
-    if (kind === "text")
-      run(async () => {
-        const list = await textAction(bytes, page, null, signal);
-        setRows(list);
-        setValue(list[0]?.value || "");
-      });
     if (kind === "form") run(async () => setFields(await listFields(bytes)));
     return () => controller.abort();
   }, []);
@@ -172,74 +164,11 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
   }
   return (
     <div className="tool-body" aria-busy={pending}>
-      {kind === "text" && (
-        <>
-          <p>
-            Page {page} · Choose the text to change. The replacement must fit
-            its original space and font. Inspect the exported copy. Never use
-            this for redaction.
-          </p>
-          {rows.length > 0 ? (
-            <>
-              <label>
-                Original text
-                <select
-                  value={choice}
-                  onChange={(e) => {
-                    const i = Number(e.target.value);
-                    setChoice(i);
-                    setValue(rows[i].value);
-                    setError("");
-                  }}
-                >
-                  {rows.map((r, i) => (
-                    <option key={r.id} value={i}>
-                      {i + 1}. {r.value}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Replacement
-                <input
-                  value={value}
-                  maxLength={4096}
-                  onChange={(e) => setValue(e.target.value)}
-                />
-              </label>
-              <button
-                className="primary"
-                disabled={
-                  pending ||
-                  !value.trim() ||
-                  value.trim() === rows[choice]?.value
-                }
-                onClick={() =>
-                  run(async () =>
-                    commit(
-                      await textAction(
-                        bytes,
-                        page,
-                        { id: rows[choice].id, value },
-                        signal,
-                      ),
-                    ),
-                  )
-                }
-              >
-                Replace text
-              </button>
-            </>
-          ) : (
-            !pending &&
-            !error && (
-              <p>
-                There is no editable text on this page. Use Recognize text for
-                scans.
-              </p>
-            )
-          )}
-        </>
+      {(kind === "text" || kind === "existing") && (
+        <ObjectEditor
+          kind={kind === "text" ? "text" : "image"}
+          {...{ bytes, page, doc, signal, run, commit, pending, setError }}
+        />
       )}
       {kind === "form" && (
         <>
@@ -445,75 +374,20 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
         </>
       )}
       {kind === "ocr" && (
-        <>
-          <p>
-            Read page {page} on this device. Check names and numbers before
-            using the text. This tool leaves the PDF unchanged.
-          </p>
-          <label>
-            Document language
-            <select
-              disabled={pending}
-              value={language}
-              onChange={(e) => {
-                setLanguage(e.target.value);
-                setResult("");
-                setMessage("");
-              }}
-            >
-              <option value="por">Portuguese</option>
-              <option value="eng">English</option>
-            </select>
-          </label>
-          <button
-            className="primary"
-            disabled={pending}
-            onClick={() =>
-              run(async () => {
-                setResult("");
-                setMessage("Preparing local OCR…");
-                const { recognize } = await import("./ocr");
-                if (signal.aborted) return;
-                const text = await recognize(doc, page, language, signal, (n) =>
-                  setMessage("Recognizing text · " + n + "%"),
-                );
-                if (signal.aborted) return;
-                setResult(text);
-                setMessage(text ? "" : "No text detected. Try a clearer scan.");
-              })
-            }
-          >
-            Recognize page
-          </button>
-          {result && (
-            <>
-              <label>
-                Recognized text
-                <textarea
-                  rows="7"
-                  value={result}
-                  onChange={(e) => setResult(e.target.value)}
-                />
-              </label>
-              <button
-                className="secondary"
-                onClick={() => {
-                  if (
-                    !unlocked ||
-                    confirm("Download unencrypted text from the unlocked PDF?")
-                  )
-                    download(
-                      new TextEncoder().encode(result),
-                      "page-" + page + ".txt",
-                      "text/plain;charset=utf-8",
-                    );
-                }}
-              >
-                Download text
-              </button>
-            </>
-          )}
-        </>
+        <ScanEditor
+          {...{
+            bytes,
+            page,
+            doc,
+            signal,
+            run,
+            commit,
+            pending,
+            unlocked,
+            setMessage,
+            setError,
+          }}
+        />
       )}
       {kind === "compress" && (
         <>
@@ -576,6 +450,7 @@ export default function Toolbox({ onClose, ...props }) {
       className="protect toolbox"
       ref={ref}
       aria-labelledby="tool-title"
+      spellCheck={false}
       onCancel={(e) => {
         e.preventDefault();
         if (!applying) onClose();

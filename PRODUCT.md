@@ -17,10 +17,10 @@ The [README](README.md) lists what works today. The proposals below include both
 
 The 0.3 preview is separate from the [public alpha](https://nubo-pdf.boundlessllama6.chatgpt.site). Before promoting it, test the following with synthetic or openly licensed files.
 
-- Compare replacements in PDF.js and another viewer. Check accents, embedded fonts, rotated pages, unchanged neighboring text and rejected edits. Extend image controls to support moving and replacing existing images.
+- Compare replacements in PDF.js and another viewer. Check accents, embedded fonts, rotated pages, unchanged neighboring text and rejected edits. Verify that moving or replacing a repeated image changes only the selected occurrence. See the [editing checks](docs/editing-quality.md).
 - Review filled forms in a second reader. Confirm that unsupported forms retain their data. Compare the preview and export for signatures at multiple zoom levels and page rotations.
 - Check merged and extracted copies for missing links, bookmarks, fields and page labels. Document any losses before the user commits changes.
-- Measure Portuguese and English OCR accuracy against a transcript, including names, currency values and dates. Evaluate an optional searchable PDF layer and review its privacy implications.
+- Measure Portuguese and English OCR accuracy against a transcript, including names, currency values and dates. Verify that the optional searchable layer matches the scan and that users understand who can extract it.
 - Test memory use and cancellation on large files. Confirm that all tools work after an offline reload and that personal documents stay outside the application cache.
 
 ## P0 · Protect work and remove barriers to review
@@ -32,7 +32,7 @@ The 0.3 preview is separate from the [public alpha](https://nubo-pdf.boundlessll
 | People may expect a text tool to replace the original text. [Apple Preview](https://support.apple.com/guide/preview/annotate-a-pdf-prvw11580/mac) distinguishes annotations from content edits. | Use **Add note** for placing text. Use **Tools → Edit text** to replace a compatible text object. | Ask five participants what will happen before they place a note. Record how many expect the original text to remain. |
 | [Digital signatures](https://helpx.adobe.com/acrobat/kb/edit-signed-PDF.html) may limit edits. Saving changes can invalidate them. | Detect signatures before editing, open signed files in read-only mode, and suggest requesting an unsigned original. | Test signed and unsigned files. Block edits to signed copies without claiming to verify signature validity. |
 | Without a draft, closing a tab can discard edits. | Keep the unexported indicator, exit warning and per-document draft controls. | Close the tab after adding two notes. Verify that a saved draft can be restored and permanently discarded. |
-| Image-only scans lack searchable text. | Retain PDF.js selection, keyboard navigation, accent-insensitive search and range highlighting for text PDFs. Use **Recognize text** to export an image-only page as plain text. | Find “daylight” in the sample, copy a sentence, and highlight two lines at 150% zoom. Test “café” in an accented sample and check the export in another reader. |
+| Image-only scans lack searchable text. | Retain PDF.js selection, keyboard navigation, accent-insensitive search and range highlighting for text PDFs. Use **Recognize text** to add a searchable layer or export a transcript. | Find “daylight” in the sample, copy a sentence, and highlight two lines at 150% zoom. Test “café” in an accented sample and check the export in another reader. |
 | Some teams may prohibit sending files to external services. | Keep processing on the device and retain offline use after the app assets finish caching. | Disable the network, reopen the app, then open, edit, and export a local file. Check that no document data leaves the device. |
 
 ## P1 · Speed up frequent tasks
