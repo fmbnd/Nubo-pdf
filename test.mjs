@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { chromium } from "@playwright/test";
+import { PDFDocument } from "pdf-lib";
+import { createServer } from "vite";
+
+const server = await createServer({ server: { port: 5278, strictPort: true } });
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM,
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  const page = await browser.newPage();
+  const errors = [];
+  const prompts = [];
+  page.setDefaultTimeout(10000);
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("dialog", async (dialog) => {
+    prompts.push(dialog.message());
+    await dialog.dismiss();
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await page.goto("http://localhost:5278");
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  assert.equal(await page.title(), "Nubo PDF");
+  await page.getByText("Nubo PDF", { exact: true }).waitFor();
+  await page.getByText("Guide.pdf", { exact: true }).waitFor();
+  await button("Open PDF").waitFor();
+  await button("Next page").click();
+  await page.getByRole("main", { name: "Page 2 of 3" }).waitFor();
+  await button("Previous page").click();
+  await button("Delete page").click();
+  assert.deepEqual(prompts, ["Delete this page?"]);
+
+  const canvas = page.locator("main canvas");
+  await button("Add note").click();
+  await page.getByLabel("Note text").fill("Review 01");
+  await canvas.click({ position: { x: 59, y: 105 } });
+  await button("Highlight").click();
+  await canvas.click({ position: { x: 46, y: 644 } });
+  await button("Undo").click();
+  await button("Redo").click();
+  const downloaded = page.waitForEvent("download");
+  await button("Export PDF").click();
+  const file = await downloaded;
+  assert.equal(file.suggestedFilename(), "Guide-edited.pdf");
+  const doc = await PDFDocument.load(await readFile(await file.path()));
+  assert.equal(doc.getPageCount(), 3);
+  assert.equal(doc.getTitle(), "Atlas | A field guide to city life");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(prompts, ["Delete this page?"]);
+} finally {
+  await browser?.close();
+  await server.close();
+}

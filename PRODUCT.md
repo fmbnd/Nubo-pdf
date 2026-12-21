@@ -1,0 +1,38 @@
+# Nubo PDF product priorities
+
+Our first goal is to help people review contracts, study materials, and forms across operating systems. A reviewer should be able to find a passage, mark it, add a note, and return a copy that preserves the layout, all without signing up.
+
+The [README](README.md) lists what works today. The proposals below include both existing features to protect and work still to do. The linked sources describe product capabilities and restrictions. We still need user research to learn how often people encounter each problem.
+
+## P0 · Protect work and remove barriers to review
+
+| Problem | Proposed approach | How to verify |
+| --- | --- | --- |
+| [Acrobat](https://www.adobe.com/acrobat/pricing.html) divides features across plans. Occasional users may hesitate to subscribe. | Keep reading, annotation, page management, and export free and available without an account. | Complete the review in a fresh browser profile without signing in. Check the export for watermarks. |
+| [Acrobat desktop](https://helpx.adobe.com/acrobat/system-requirements.html) and [SumatraPDF](https://www.sumatrapdfreader.org/free-pdf-reader) have different platform requirements. People who switch systems may need multiple tools. | Maintain one web app with the same tests on Windows, macOS, and Linux. Evaluate an installable web app later. | Export the same sample on all three systems and compare page count, text, and note positions. |
+| People may expect a text tool to replace the original text. [Apple Preview](https://support.apple.com/guide/preview/annotate-a-pdf-prvw11580/mac) distinguishes annotations from content edits. | Use **Add note** for placing text. Give any future content editor a separate control. | Ask five participants what will happen before they place a note. Record how many expect the original text to remain. |
+| [Digital signatures](https://helpx.adobe.com/acrobat/kb/edit-signed-PDF.html) may limit edits. Saving changes can invalidate them. | Detect signatures before editing, open signed files in read-only mode, and suggest requesting an unsigned original. | Test signed and unsigned files. Block edits to signed copies without claiming to verify signature validity. |
+| Closing the tab loses edits that have not been exported. | Show pending changes, warn before leaving, and offer optional local recovery with a way to delete drafts. | Close the tab after adding two notes. Verify that a saved draft can be restored and permanently discarded. |
+| The viewer renders pages as images, so readers cannot select or search text. | Add a PDF.js text layer, keyboard navigation, search that handles accents, and highlights based on text selection. | Find “trees” in the sample, copy a sentence, and highlight two lines at 150% zoom. Test “café” in an accented sample and check the export in another reader. |
+| Some teams may prohibit sending files to external services. | Keep processing on the device and support offline use after installation. | Disable the network, reopen the app, then open, edit, and export a local file. Check that no document data leaves the device. |
+
+## P1 · Speed up frequent tasks
+
+| Problem | Proposed approach | How to verify |
+| --- | --- | --- |
+| The [PDF.js FAQ](https://github.com/mozilla/pdf.js/wiki/Frequently-Asked-Questions) explains the memory cost of rendering many pages. Our undo history also stores full copies. | Render visible pages, cap the cache, and store editing operations in the history. | Measure time to first page and memory use for 10, 100, and 500 pages. Compare memory before and after 15 edits. |
+| Scanned pages without a text layer cannot be searched. | Offer on-device optical character recognition (OCR) with Portuguese language support and side-by-side review. | Compare the extracted text with a verified transcript. Include accents, dates, and amounts. |
+| Notes may shift when other readers display rotated pages. | Use PDF coordinates. Offer standard annotations and an option to embed marks in the page content. | Compare note positions in Acrobat Reader, Preview, and Firefox at 0°, 90°, 180°, and 270°. |
+
+## P2 · Support specialized editing
+
+| Problem | Proposed approach | How to verify |
+| --- | --- | --- |
+| Replacing original text can change fonts and line breaks. | Detect available fonts, preview the result, and warn if the new text does not fit. | Edit one paragraph in a two-column PDF and verify that the rest of the page stays unchanged. |
+| Drawing a rectangle over an ID number can leave it recoverable. | Build a dedicated redaction tool that permanently removes selected content and checks for hidden copies. | Use fictional identifiers. Before release, inspect text, images, metadata, and earlier revisions with an independent tool. |
+
+## First usability study
+
+Invite five people to review a fictional ten-page contract in both Nubo PDF and their usual reader. Alternate which reader they try first. Ask them to find a clause, highlight two lines, add a note, and export a copy.
+
+Record the operating system and software versions, time spent, errors, and requests for help. Reopen each copy and compare the layout and annotations. Publish aggregate results and revisit the priorities. This small study can guide early decisions. It cannot establish how common each problem is across the market.

@@ -1,15 +1,52 @@
 # Nubo PDF
 
-Leitor e editor de anotações em português. Protótipo web sob licença ISC. O documento é processado no navegador. Não exige cadastro.
+Read, annotate, and export PDFs in your browser. Nubo PDF processes your documents on your device. You can use it without an account or uploading your files.
 
-## Executar
+This is an open-source web prototype under the [ISC license](LICENSE). Native desktop installers are not available yet.
 
-Com Node.js 24, execute `npm ci` e `npm run dev`. Acesse o endereço exibido. Para gerar a versão web em dist, use `npm run build`.
+## Run locally
 
-Abra um PDF sem senha. Em Texto, digite uma nota e clique na página. Destacar aplica uma faixa fixa. Também é possível girar, excluir páginas, desfazer e refazer. Exporte antes de fechar. O histórico mantém até 16 versões em memória. Use arquivos pequenos e cópias sem assinatura digital. Não use para ocultar dados sigilosos. As notas não substituem texto original.
+Install [Node.js 24](https://nodejs.org/) and [Git](https://git-scm.com/downloads), then run the following commands in a terminal.
 
-## Testar e contribuir
+```sh
+git clone https://github.com/fmbnd/Nubo-pdf.git
+cd Nubo-pdf
+npm ci
+npm run dev
+```
 
-Execute `npx playwright install chromium` e `npm test`. O teste edita o exemplo, desfaz, refaz e verifica a abertura e a contagem de páginas do arquivo exportado. A matriz de CI prevê Chromium no Linux, Windows e macOS. Ainda não há instaladores nativos.
+Open the local address printed in the terminal. To build the web app for deployment, run `npm run build`. Vite writes the output to `dist/`.
 
-Consulte [Problemas e soluções](PRODUTO.md). Para relatar um erro, inclua sistema, navegador, passos, resultado esperado e observado. Compartilhe somente exemplos sintéticos sem dados pessoais. Para contribuir, associe a alteração a um critério da tabela e inclua um teste.
+## Try the editor
+
+The app opens a [three-page sample PDF](public/Guide.pdf). Choose **Open PDF** to work on a file from your device.
+
+1. Use the page thumbnails or the **Previous page** and **Next page** buttons to navigate.
+2. Select **Add note**, type a note in the toolbar, and click where it should appear.
+3. Select **Highlight** and click where the yellow strip should start. The strip has a fixed width.
+4. Use **Undo** and **Redo** to review changes. You can also rotate or delete pages.
+5. Choose **Export PDF** to download a copy. For example, `Guide.pdf` becomes `Guide-edited.pdf`.
+
+**Export before closing or refreshing the tab.** Nubo PDF keeps up to 16 versions in memory. Closing the tab discards your edits.
+
+## Current limitations
+
+- Use small, unsigned PDFs without passwords. Editing a signed file can invalidate its digital signatures.
+- Notes add text to the page. The original text stays in place.
+- The viewer renders pages as images. Text selection and search are still on the [roadmap](PRODUCT.md).
+- **Never use highlights or notes to redact sensitive information.** The underlying content remains recoverable.
+
+## Test and contribute
+
+After installing dependencies, run the browser test.
+
+```sh
+npx playwright install chromium
+npm test
+```
+
+The test navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.
+
+To [report a bug](https://github.com/fmbnd/Nubo-pdf/issues/new), include your operating system, browser version, steps to reproduce, expected result, and actual result. Only share sample files with fictional data.
+
+For a code contribution, see the [product priorities and test criteria](PRODUCT.md). Explain which problem your change solves and include a test.

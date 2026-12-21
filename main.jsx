@@ -58,8 +58,8 @@ function App() {
   const [data, set] = state(null),
     [n, page] = state(1),
     [z, zoom] = state(1),
-    [mode, tool] = state("Ler"),
-    [str, input] = state("Minha nota"),
+    [mode, tool] = state("Read"),
+    [str, input] = state("My note"),
     [busy, lock] = state(false);
   const file = useRef(),
     area = useRef();
@@ -87,7 +87,7 @@ function App() {
       await f();
     } catch (e) {
       alert(
-        "Não foi possível concluir. Use um PDF válido e sem senha. " +
+        "Could not complete this action. Check that the PDF is valid and has no password. " +
           e.message,
       );
     } finally {
@@ -97,21 +97,20 @@ function App() {
   function open(f) {
     if (
       !f ||
-      (data?.i &&
-        !confirm("Abrir outro arquivo e descartar as edições atuais?"))
+      (data?.i && !confirm("Open another file and discard your current edits?"))
     )
       return;
     run(async () => {
       let b = new Uint8Array(await f.arrayBuffer());
       await show(b, f.name, [b], 0, 1);
-      tool("Ler");
+      tool("Read");
       zoom(1);
     });
   }
   useEffect(() => {
-    fetch("/Guia.pdf")
+    fetch("/Guide.pdf")
       .then((r) => r.blob())
-      .then((b) => open(new File([b], "Guia.pdf")));
+      .then((b) => open(new File([b], "Guide.pdf")));
   }, []);
   function change(fn) {
     run(async () => {
@@ -123,7 +122,7 @@ function App() {
     });
   }
   function edit(e) {
-    if (mode === "Ler" || busy) return;
+    if (mode === "Read" || busy) return;
     const v = e.target.view;
     if (!v) return;
     const [x, y] = v.convertToPdfPoint(
@@ -132,7 +131,7 @@ function App() {
     );
     change((p) => {
       const angle = p.getRotation().angle;
-      if (mode === "Texto")
+      if (mode === "Add note")
         p.drawText(str, {
           x,
           y,
@@ -157,11 +156,11 @@ function App() {
     a.href = URL.createObjectURL(
       new Blob([list[i]], { type: "application/pdf" }),
     );
-    a.download = name.replace(/\.pdf$/i, "") + "-editado.pdf";
+    a.download = name.replace(/\.pdf$/i, "") + "-edited.pdf";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
-  if (!doc) return <p>Carregando Nubo PDF…</p>;
+  if (!doc) return <p>Loading Nubo PDF…</p>;
   return (
     <fieldset disabled={busy}>
       <header>
@@ -181,21 +180,22 @@ function App() {
         />
         <button onClick={() => file.current.click()}>
           <FolderOpen />
-          Abrir PDF
+          Open PDF
         </button>
         <button className="primary" onClick={save}>
           <Download />
-          Exportar PDF
+          Export PDF
         </button>
       </header>
-      <nav>
+      <nav aria-label="PDF tools">
         {[
-          ["Ler", MousePointer2],
-          ["Texto", Type],
-          ["Destacar", Highlighter],
+          ["Read", MousePointer2],
+          ["Add note", Type],
+          ["Highlight", Highlighter],
         ].map(([m, I]) => (
           <button
             key={m}
+            aria-pressed={mode === m}
             className={mode === m ? "on" : ""}
             onClick={() => tool(m)}
           >
@@ -203,21 +203,22 @@ function App() {
             {m}
           </button>
         ))}
-        {mode === "Texto" && (
+        {mode === "Add note" && (
           <input
-            aria-label="Nota"
+            aria-label="Note text"
             value={str}
             onChange={(e) => input(e.target.value)}
           />
         )}
         <hr />
         {[
-          [-1, Undo2, "Desfazer"],
-          [1, Redo2, "Refazer"],
+          [-1, Undo2, "Undo"],
+          [1, Redo2, "Redo"],
         ].map(([k, I, t]) => (
           <button
             key={k}
             title={t}
+            aria-label={t}
             disabled={!list[i + k]}
             onClick={() => run(() => show(list[i + k], name, list, i + k, n))}
           >
@@ -225,7 +226,8 @@ function App() {
           </button>
         ))}
         <button
-          title="Girar"
+          title="Rotate page clockwise"
+          aria-label="Rotate page clockwise"
           onClick={() =>
             change((p) =>
               p.setRotation(degrees((p.getRotation().angle + 90) % 360)),
@@ -235,33 +237,44 @@ function App() {
           <RotateCw />
         </button>
         <button
-          title="Excluir página"
+          title="Delete page"
+          aria-label="Delete page"
           disabled={doc.numPages === 1}
           onClick={() =>
-            confirm("Excluir esta página?") &&
+            confirm("Delete this page?") &&
             change((p, d) => d.removePage(n - 1))
           }
         >
           <Trash2 />
         </button>
         <hr />
-        <button title="Reduzir" onClick={() => zoom(Math.max(0.25, z - 0.25))}>
+        <button
+          title="Zoom out"
+          aria-label="Zoom out"
+          onClick={() => zoom(Math.max(0.25, z - 0.25))}
+        >
           <Minus />
         </button>
         {z * 100}%
-        <button title="Ampliar" onClick={() => zoom(Math.min(3, z + 0.25))}>
+        <button
+          title="Zoom in"
+          aria-label="Zoom in"
+          onClick={() => zoom(Math.min(3, z + 0.25))}
+        >
           <Plus />
         </button>
       </nav>
       <section>
-        <aside>
-          Páginas · {doc.numPages}
+        <aside aria-label="Page thumbnails">
+          Pages · {doc.numPages}
           {Array.from(
             { length: Math.min(9, doc.numPages) },
             (_, j) => j + Math.max(1, Math.min(n - 4, doc.numPages - 8)),
           ).map((j) => (
             <button
               key={j}
+              aria-label={`Go to page ${j}`}
+              aria-current={j === n ? "page" : undefined}
               className={j === n ? "on" : ""}
               onClick={() => page(j)}
             >
@@ -271,28 +284,35 @@ function App() {
           ))}
         </aside>
         <main
+          aria-label={`Page ${n} of ${doc.numPages}`}
           ref={area}
-          style={{ cursor: mode === "Ler" ? "auto" : "crosshair" }}
+          style={{ cursor: mode === "Read" ? "auto" : "crosshair" }}
         >
           <Sheet doc={doc} n={n} zoom={z} edit={edit} />
         </main>
       </section>
       <footer>
         <ShieldCheck />
-        Processamento local
-        <span>
-          {mode === "Ler"
+        Processed on this device
+        <span role="status">
+          {mode === "Read"
             ? ""
-            : mode === "Texto"
-              ? "Clique para inserir o texto"
-              : "Clique no início do trecho para marcar"}
+            : mode === "Add note"
+              ? "Click the page to place your note."
+              : "Click where the highlight should start."}
         </span>
-        <button title="Anterior" disabled={n === 1} onClick={() => page(n - 1)}>
+        <button
+          title="Previous page"
+          aria-label="Previous page"
+          disabled={n === 1}
+          onClick={() => page(n - 1)}
+        >
           <ChevronLeft />
         </button>
         {n} / {doc.numPages}
         <button
-          title="Próxima"
+          title="Next page"
+          aria-label="Next page"
           disabled={n === doc.numPages}
           onClick={() => page(n + 1)}
         >
