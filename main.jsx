@@ -161,12 +161,12 @@ function App() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
-  if (!doc) return <p>Carregando Folha PDF…</p>;
+  if (!doc) return <p>Carregando Nubo PDF…</p>;
   return (
     <fieldset disabled={busy}>
       <header>
         <strong>
-          <Layers /> Folha PDF
+          <Layers /> Nubo PDF
         </strong>
         <span>{name}</span>
         <input

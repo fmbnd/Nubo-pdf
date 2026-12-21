@@ -1,4 +1,4 @@
-# Folha PDF
+# Nubo PDF
 
 Leitor e editor de anotações em português. Protótipo web sob licença ISC. O documento é processado no navegador. Não exige cadastro.
 

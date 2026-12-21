@@ -18,6 +18,8 @@ try {
   });
   await p.goto("http://localhost:5278");
   await p.waitForSelector("main canvas");
+  assert.equal(await p.title(), "Nubo PDF");
+  await p.getByText("Nubo PDF", { exact: true }).waitFor();
   await p.getByText("Texto", { exact: true }).click();
   await p.getByLabel("Nota").fill("Revisão 01");
   await p.locator("main canvas").click({ position: { x: 59, y: 105 } });

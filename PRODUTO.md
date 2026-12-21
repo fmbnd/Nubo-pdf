@@ -1,4 +1,4 @@
-# Problemas e soluções para o Folha PDF
+# Problemas e soluções para o Nubo PDF
 
 Público inicial proposto — pessoas que revisam contratos, materiais de estudo e formulários em mais de um sistema. O primeiro objetivo é abrir, localizar, anotar e devolver uma cópia fiel sem cadastro.
 
@@ -21,4 +21,4 @@ As fontes documentam recursos e restrições. Não medem a frequência das recla
 
 ## Validação inicial
 
-Convidar cinco pessoas para a mesma tarefa em seu leitor habitual e no Folha PDF, alternando a ordem. Usar um contrato fictício de dez páginas. Pedir que encontrem uma cláusula, destaquem duas linhas, insiram uma nota e exportem uma cópia. Medir tempo, erros, pedidos de ajuda e fidelidade ao reabrir. Registrar sistema e versão. Publicar resultados agregados e revisar prioridades. Essa amostra orienta decisões iniciais e não representa todo o mercado.
+Convidar cinco pessoas para a mesma tarefa em seu leitor habitual e no Nubo PDF, alternando a ordem. Usar um contrato fictício de dez páginas. Pedir que encontrem uma cláusula, destaquem duas linhas, insiram uma nota e exportem uma cópia. Medir tempo, erros, pedidos de ajuda e fidelidade ao reabrir. Registrar sistema e versão. Publicar resultados agregados e revisar prioridades. Essa amostra orienta decisões iniciais e não representa todo o mercado.
