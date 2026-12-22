@@ -214,3 +214,48 @@ export async function testPageSelection() {
     "Linked and tagged page selection, hidden objects, destinations, append and direct signature guards passed",
   );
 }
+
+// Real Chromium bookmarks can reference the tagged structure through /SE,
+// even when their own destinations are valid and retained.
+export async function testTaggedReport(browser) {
+  const page = await browser.newPage();
+  try {
+    await page.setContent(`<!doctype html><html lang="en">
+      <title>Synthetic report</title>
+      <style>section {break-after:page} h1 {font:28pt sans-serif}</style>
+      <section><h1>Overview</h1><p><a href="#middle">Supporting facts</a></p>
+        <p><a href="#end">Go to conclusion</a></p></section>
+      <section id="middle"><h1>Omitted section</h1><p>REMOVED-ONLY-19283</p></section>
+      <section id="end"><h1>Conclusion</h1><p>Retained summary</p></section></html>`);
+    const input = await page.pdf({ tagged: true, outline: true, format: "A4" });
+    const source = await PDFDocument.load(input);
+    assert.equal(source.getPageCount(), 3);
+    assert.ok(source.catalog.has(key("StructTreeRoot")));
+    assert.ok(source.catalog.has(key("Outlines")));
+    assert.equal(source.getPage(0).node.Annots().size(), 2);
+    const removed = source.getPage(1);
+    const deleted = await deletePage(input, 1);
+    const extracted = (await organize(input, 1, "extract", "1,3")).bytes;
+    for (const data of [deleted, extracted]) {
+      const pdf = await PDFDocument.load(data);
+      assert.equal(pdf.getPageCount(), 2);
+      assert.equal(pdf.context.lookup(removed.ref), undefined);
+      assert.ok(!pdf.catalog.has(key("StructTreeRoot")));
+      assert.equal(pdf.getPage(0).node.Annots().size(), 1);
+      const outlines = pdf.catalog.lookup(key("Outlines"));
+      if (data === deleted) {
+        assert.equal(outlines.lookup(key("Count")).asNumber(), 2);
+        assert.equal(
+          outlines.lookup(key("Last")).lookup(key("Title")).decodeText(),
+          "Conclusion",
+        );
+        assert.ok(!outlines.lookup(key("First")).has(key("SE")));
+      } else assert.equal(outlines, undefined);
+    }
+    console.log(
+      "Tagged Chromium report retains the correct links and surviving bookmarks",
+    );
+  } finally {
+    await page.close();
+  }
+}

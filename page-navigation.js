@@ -91,6 +91,9 @@ function pruneOutlines(pdf, keepItem) {
     parent.set(key("Last"), items.at(-1).ref);
     let count = items.length;
     items.forEach(({ item, ref: childRef, nested }, i) => {
+      // A retained bookmark may link back to the entire old structure
+      // tree through its associated structure element (PDF outline /SE).
+      item.delete(key("SE"));
       item.set(key("Parent"), ref);
       item.delete(key("Prev"));
       item.delete(key("Next"));
@@ -125,6 +128,8 @@ export function pruneNavigation(pdf, pages, extracting) {
     return keepTarget(item, "Dest") && keepAction(item.lookup(key("A")));
   }
   for (const page of pages) {
+    if (page.node.lookup(key("Tabs")) === key("S"))
+      page.node.delete(key("Tabs"));
     const annots = page.node.Annots();
     if (!annots) continue;
     for (let i = annots.size() - 1; i >= 0; i--) {

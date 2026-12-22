@@ -1,4 +1,4 @@
-import { testPageSelection } from "./test-page-selection.mjs";
+import { testPageSelection, testTaggedReport } from "./test-page-selection.mjs";
 import { testSafety } from "./test-safety.mjs";
 import { testPassword } from "./test-password.mjs";
 import { testEditing } from "./test-editing.mjs";
@@ -24,6 +24,7 @@ try {
     executablePath: process.env.CHROMIUM,
     args: ["--enable-unsafe-swiftshader"],
   });
+  await testTaggedReport(browser);
   const page = await browser.newPage();
   const errors = [];
   const prompts = [];
