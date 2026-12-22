@@ -1,8 +1,10 @@
 """Test format compatibility on a synthetic document. Use only temporary keys."""
 from pathlib import Path
 import secrets
+import shutil
 import subprocess
 import tempfile
+import unicodedata
 
 import pexpect
 from pypdf import PdfReader
@@ -26,21 +28,27 @@ const pdf = read('public/Guide.pdf');
 
 
 with tempfile.TemporaryDirectory() as folder:
-    basic = secrets.token_urlsafe(24)
+    basic = "Ação-Café-" + secrets.token_urlsafe(24)
     run_nubo("""
 const lib = await init({ wasmBinary: read('node_modules/@embedpdf/pdfium/dist/pdfium.wasm') });
 lib.PDFiumExt_Init();
 write(dir+'Password.pdf',await passwordCopy(lib,pdf,password));
-""", folder, basic)
+""", folder, unicodedata.normalize("NFD", basic))
     reader = PdfReader(Path(folder, 'Password.pdf'))
-    if not reader.is_encrypted or not reader.decrypt(basic):
+    if not reader.is_encrypted or not reader.decrypt(basic.encode('utf-8')):
         raise RuntimeError('pypdf could not open the password-protected PDF')
+    if shutil.which("qpdf"):
+        subprocess.run(
+            ["qpdf", "--password-file=-", "--check", str(Path(folder, "Password.pdf"))],
+            input=(basic + "\n").encode(), check=True, stdout=subprocess.DEVNULL,
+        )
+        print("qpdf accepted the NFC password and checked the PDF structure.")
     original = PdfReader(sample)
     if len(reader.pages) != len(original.pages) or any(
         a.extract_text() != b.extract_text() for a, b in zip(reader.pages, original.pages)
     ):
         raise RuntimeError('Page count or text changed')
-    print('Password: pypdf opened the protected copy. Page counts and text match.')
+    print('Password: pypdf opened an NFD input with the NFC password. Page counts and text match.')
 
     phrase = secrets.token_urlsafe(32)
     run_nubo("""

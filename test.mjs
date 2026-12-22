@@ -1,3 +1,4 @@
+import { testPageSelection } from "./test-page-selection.mjs";
 import { testSafety } from "./test-safety.mjs";
 import { testPassword } from "./test-password.mjs";
 import { testEditing } from "./test-editing.mjs";
@@ -15,6 +16,7 @@ const big = { byteLength: 32 * 1024 * 1024 };
 assert.equal(nextHistory(Array(16).fill(unit), 15, unit).length, 16);
 assert.deepEqual(nextHistory([big, big], 1, big), [big, big]);
 assert.deepEqual(nextHistory([unit, big], 0, unit), [unit, unit]);
+await testPageSelection();
 const server = await preview({ preview: { port: 5278, strictPort: true } });
 let browser;
 try {

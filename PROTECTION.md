@@ -13,6 +13,8 @@
 
 Choose **Protect → Password** on an editable, unsigned document. Enter and confirm a unique password, then choose **Protect with password → Download protected PDF**. Prefer a randomly generated password from a password manager. Nubo requires 12 or more characters, limits input to 127 UTF-8 bytes and checks the result with PDFium before enabling the download. Send the password through a separate trusted channel. Anyone with the password has full access to the document.
 
+New PDF passwords use Unicode NFKC normalization before confirmation, length checks and export. An accented character and its equivalent combining sequence produce the same password. Compatibility variants can also become identical. This implements normalization only, without the full SASLprep profile. When opening an existing PDF, Nubo tries the exact input first. If the reader reports a password error and the normalized version differs, Nubo also tries that spelling. Use the original spelling for older files. This behavior does not change age key passphrases.
+
 Password is the default in the 0.4 preview. The export worker uses [LibPDF](https://www.npmjs.com/package/@libpdf/core) with AES-256 and Web Crypto randomness. PDFium independently checks the password, encryption revision and page count before download. An unavailable randomness provider or failed verification stops the export. See [the security policy](SECURITY.md) for advice about older development copies.
 
 Open the protected PDF with **Open PDF**. Nubo uses PDF.js for read-only viewing and searching. **Save copy** downloads the original encrypted bytes. Editing, browser drafts and re-protection are disabled for this viewing mode. Keep an editable source separately if you need one.

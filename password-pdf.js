@@ -1,13 +1,16 @@
+import { loadEditable } from "./document-session.js";
 import { PDF } from "@libpdf/core";
 import { objects } from "./pdf-objects.js";
-import { passwordIssue } from "./password-policy.js";
+import { passwordIssue, pdfPassword } from "./password-policy.js";
 
 // Only use the standard AES-256 writer backed by Web Crypto. PDFium is
 // an independent reader here. A failure in either step cancels the export.
-export async function passwordCopy(lib, bytes, password) {
+export async function passwordCopy(lib, bytes, input) {
+  const password = pdfPassword(input);
   if (passwordIssue(password)) throw Error("Invalid PDF password.");
   if (typeof globalThis.crypto?.getRandomValues !== "function")
     throw Error("Web Crypto is required for password protection.");
+  await loadEditable(bytes);
   const count = objects(lib, 1).inspect(bytes, (doc) => {
     if (lib.EPDF_IsEncrypted(doc)) throw Error("Already protected.");
     return lib.FPDF_GetPageCount(doc);

@@ -1,3 +1,4 @@
+import { linkedPages, checkSelected } from "./test-page-selection.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -10,11 +11,8 @@ import {
   PDFRawStream,
   decodePDFRawStream,
 } from "pdf-lib";
-import {
-  deletePage,
-  documentAccess,
-  requireUnsigned,
-} from "./document-session.js";
+import { deletePage } from "./page-selection.js";
+import { documentAccess, requireUnsigned } from "./document-session.js";
 import { passwordCopy } from "./password-pdf.js";
 
 const key = PDFName.of;
@@ -106,9 +104,13 @@ async function checkPasswordWriter() {
 
 export async function testSafety(browser, url) {
   await checkPasswordWriter();
-  await assert.rejects(
-    deletePage(await pageFixture(true), 1),
-    /still references/,
+  const removedBookmark = await PDFDocument.load(
+    await deletePage(await pageFixture(true), 1),
+  );
+  assert.ok(!removedBookmark.catalog.has(key("Outlines")));
+  assert.equal(
+    removedBookmark.getForm().getTextField("Reviewer").getText(),
+    "Example",
   );
   assert.ok((await documentAccess(new Uint8Array())).readOnly);
   const signed = await PDFDocument.create();
@@ -163,6 +165,22 @@ export async function testSafety(browser, url) {
     assert.deepEqual(await copy("Save copy"), bytes);
     console.log("Signature indicators block edits and preserve original bytes");
 
+    await open("Linked.pdf", await linkedPages());
+    await btn("Tools").click();
+    await page
+      .locator(".tool-list button")
+      .filter({ hasText: "Organize pages" })
+      .click();
+    await page.locator("dialog").getByLabel("Action").selectOption("extract");
+    await page.getByLabel("Pages to keep").fill("3,1");
+    await page.getByText(/accessibility structure/).waitFor();
+    await btn("Extract pages").click();
+    await page.getByRole("main", { name: "Page 1 of 2" }).waitFor();
+    await checkSelected(await copy("Export PDF"), true);
+    console.log(
+      "Extract UI omits linked pages and preserves selected navigation",
+    );
+
     await open("Pages.pdf", await pageFixture());
     await btn("Next page").click();
     await page.getByRole("main", { name: "Page 2 of 2" }).waitFor();
@@ -180,7 +198,7 @@ export async function testSafety(browser, url) {
     await page.getByRole("main", { name: /of 2/ }).waitFor();
     assert.deepEqual(errors, []);
     console.log(
-      "Page cleanup, retained fields and bookmarks, linked-page refusal and undo passed",
+      "Page cleanup, retained fields and bookmarks, obsolete bookmark cleanup and undo passed",
     );
     const blank = await PDFDocument.create();
     blank.addPage([220, 300]).setRotation(degrees(90));

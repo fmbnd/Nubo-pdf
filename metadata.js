@@ -1,13 +1,12 @@
 import { PDFDocument, PDFName, PDFRef } from "pdf-lib";
 
-import { requireUnsigned } from "./document-session.js";
+import { loadEditable } from "./document-session.js";
 
 const metadata = PDFName.of("Metadata");
 // Limit this operation to the document Info dictionary and catalog XMP.
 // Avoid pdf-lib's automatic creation of fresh dates and producer metadata.
 export async function clearProperties(bytes) {
-  const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
-  requireUnsigned(pdf);
+  const pdf = await loadEditable(bytes);
   const { context, catalog } = pdf;
   const info = context.trailerInfo.Info;
   const xmp = catalog.get(metadata);

@@ -9,6 +9,9 @@ export async function testPassword(browser, url) {
   assert.ok(passwordIssue("short"));
   assert.ok(passwordIssue("A long enough\0password"));
   assert.equal(passwordIssue("é".repeat(60)), "");
+  assert.ok(passwordIssue("a".repeat(10) + "ã".normalize("NFD")));
+  assert.ok(passwordIssue("㍿".repeat(15)));
+  assert.equal(passwordIssue("ã".normalize("NFD").repeat(60)), "");
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 800 },
   });
@@ -84,7 +87,7 @@ export async function testPassword(browser, url) {
     assert.equal(await btn("Password").getAttribute("aria-pressed"), "true");
     const pwd = page.getByLabel("New PDF password");
     const repeat = page.getByLabel("Confirm PDF password");
-    const pass = "Café-" + randomUUID();
+    const pass = "Ação-Café-" + randomUUID();
     await pwd.fill("short");
     await repeat.fill("short");
     await click("Protect with password");
@@ -100,8 +103,8 @@ export async function testPassword(browser, url) {
         .locator("dialog")
         .evaluate((el) => el.scrollWidth <= el.clientWidth),
     );
-    await pwd.fill(pass);
-    await repeat.fill(pass);
+    await pwd.fill(pass.normalize("NFD"));
+    await repeat.fill(pass.normalize("NFC"));
     await click("Protect with password");
     const file = await download("Download protected PDF");
     assert.equal(file.name, "Protected.pdf");
@@ -125,6 +128,12 @@ export async function testPassword(browser, url) {
     await page.getByLabel("Find in document").fill("daylight");
     await page.getByText("1 of 3", { exact: true }).waitFor();
     await click("Close search");
+    assert.deepEqual((await download("Save copy")).buffer, file.buffer);
+    await input.setInputFiles(file);
+    await password.fill(pass.normalize("NFD"));
+    await click("Open for reading");
+    await page.getByText("Password protected · Read only").waitFor();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
     assert.deepEqual((await download("Save copy")).buffer, file.buffer);
     assert.deepEqual(errors, []);
     console.log(

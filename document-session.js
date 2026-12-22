@@ -3,6 +3,7 @@ import {
   PDFDict,
   PDFDocument,
   PDFName,
+  PDFNumber,
   PDFRef,
   PDFStream,
 } from "pdf-lib";
@@ -14,7 +15,7 @@ const loadOptions = { updateMetadata: false, throwOnInvalidObject: true };
 
 // Follow references and inline containers, including stream dictionaries,
 // without traversing the bytes of fonts, images or page content.
-function walk(context, roots, matches) {
+export function walk(context, roots, matches) {
   const seen = new Set();
   const pending = Array.from(roots);
   while (pending.length) {
@@ -42,11 +43,13 @@ export function containsSignature(pdf) {
     pdf.context.enumerateIndirectObjects().map(([, value]) => value),
     (dict) => {
       const type = dict.lookup(key("Type"));
+      const flags = dict.lookup(key("SigFlags"));
       return (
         type === signature ||
         type === timestamp ||
         dict.lookup(key("FT")) === signature ||
-        dict.has(key("SigFlags")) ||
+        (dict.has(key("SigFlags")) &&
+          (!(flags instanceof PDFNumber) || flags.asNumber() !== 0)) ||
         (dict.has(key("ByteRange")) && dict.has(key("Contents")))
       );
     },
@@ -83,38 +86,9 @@ export async function documentAccess(bytes, passwordProvided = false) {
   }
 }
 
-export async function deletePage(bytes, index) {
+// Apply the same policy at each edit entry point, even outside the UI.
+export async function loadEditable(bytes) {
   const pdf = await PDFDocument.load(bytes, loadOptions);
   requireUnsigned(pdf);
-  const count = pdf.getPageCount();
-  if (count < 2) throw Error("Keep at least one page.");
-  const page = pdf.getPage(index);
-  const { context } = pdf;
-  const contents = page.node.Contents();
-  const streams =
-    contents instanceof PDFArray
-      ? contents.asArray().map((ref) => context.lookup(ref))
-      : [contents];
-  const annotations = page.node.Annots()?.asArray() ?? [];
-  pdf.removePage(index);
-
-  // Keep the original catalog, outlines and forms. If another object needs
-  // this page, its annotations or its content streams, leave the file intact.
-  const live = walk(context, Object.values(context.trailerInfo));
-  if (
-    [page.ref, page.node, ...streams, ...annotations].some((object) =>
-      live.has(object),
-    )
-  )
-    throw Error(
-      "A form, link, bookmark or shared content still references this page. No page was deleted.",
-    );
-  for (const [ref] of context.enumerateIndirectObjects())
-    if (!live.has(ref)) context.delete(ref);
-
-  const result = await pdf.save({ updateFieldAppearances: false });
-  const check = await PDFDocument.load(result, loadOptions);
-  if (check.getPageCount() !== count - 1 || check.context.lookup(page.ref))
-    throw Error("Could not verify page deletion. No page was deleted.");
-  return result;
+  return pdf;
 }

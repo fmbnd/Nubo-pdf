@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { PDFDocument, rgb, degrees, BlendMode } from "pdf-lib";
+import { rgb, degrees, BlendMode } from "pdf-lib";
 import {
   FileText,
   LayoutGrid,
@@ -39,7 +39,8 @@ import ReaderSettings from "./ReaderSettings";
 import Toolbox from "./Toolbox";
 import Thumbnail from "./Thumbnail";
 import { drawNote } from "./notes.js";
-import { documentAccess, deletePage } from "./document-session.js";
+import { documentAccess, loadEditable } from "./document-session.js";
+import { deletePage } from "./page-selection.js";
 import { nextHistory } from "./history";
 import ProtectionDialog from "./ProtectionDialog";
 import PasswordDialog from "./PasswordDialog";
@@ -302,7 +303,7 @@ function App() {
   function change(fn, preservePosition) {
     if (data.readOnly) return;
     run(async () => {
-      const pdf = await PDFDocument.load(list[i]);
+      const pdf = await loadEditable(list[i]);
       await fn(pdf);
       const bytes = await pdf.save();
       const history = nextHistory(list, i, bytes);
@@ -668,7 +669,7 @@ function App() {
                 disabled={doc.numPages === 1}
                 onClick={() =>
                   confirm(
-                    "Delete this page from the working copy? Shared resources, earlier versions and drafts may retain information. Page deletion is not secure redaction.",
+                    "Delete this page from the working copy? Links and bookmarks to it will be removed. Tagged PDFs will lose their accessibility structure throughout the document. Shared resources, history and drafts may retain information. Page deletion is not secure redaction.",
                   ) &&
                   run(async () =>
                     applyBytes(

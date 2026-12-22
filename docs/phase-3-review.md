@@ -32,12 +32,16 @@ Open <http://127.0.0.1:4173/editor.html>. Stop the server with Ctrl+C. On Linux,
 1. Open the built-in sample. Search for “daylight”, highlight a passage, undo, redo, export and reopen. Check [editing quality](editing-quality.md) and [large-file measurements](release-0.3.md).
 2. Wait for **Offline ready** in **Reader settings**, then disconnect from the network. Reload, import a synthetic PDF, edit and export. Inspect requests and browser storage. Identify which data is saved automatically, which requires opt-in and what remains after closing the tab.
 3. Try **Tools → Clear properties** on a synthetic unsigned PDF with author and title fields. Check document properties in another viewer, then undo the change. Inspect annotations, attachments and searchable text separately. This tool has a deliberately narrow scope.
-4. Under **Protect → Password**, set a new password and download the PDF. Open it in another viewer. In Nubo, verify the wrong-password message, successful reading and search, disabled edits and drafts, and unchanged encrypted bytes after **Save copy**.
+4. Under **Protect → Password**, set a disposable password containing accented characters. Use a decomposed spelling (NFD) in the first field and a composed one (NFC) in the confirmation field. Download the PDF and test both spellings in Nubo. Open it in another viewer. In Nubo, verify the wrong-password message, successful reading and search, disabled edits and drafts, and unchanged encrypted bytes after **Save copy**.
 5. Under **Protect → Recipient key**, follow the [protection guide](../PROTECTION.md) to generate test keys, check the public fingerprint, protect and reopen a sample. Verify that the explicit unencrypted export warning appears. Run the optional independent format checks below.
-6. Use the synthetic form and outline in [the safety tests](../test-safety.mjs). Delete the second page, check the exported streams, verify that the first page retains its field and bookmark, then undo. Check that a bookmark pointing to the removed page stops deletion. Page removal is unsuitable for redaction.
+6. Use the synthetic form and outline in [the safety tests](../test-safety.mjs). Delete the second page, check the exported streams, verify that the first page retains its field and bookmark, then undo. Check that bookmarks and links to the removed page disappear. Use the [linked and tagged fixtures](../test-page-selection.mjs) to extract `3,1` through **Tools → Organize pages**. Inspect all output objects for the marker exclusive to page 2 and confirm the remaining links work. Verify that the UI discloses the loss of accessibility structure. Unknown references to omitted pages must stop the export. Neither operation provides secure redaction.
 7. Open the synthetic signature fixture. Check the read-only label, disabled tools and drafts, keyboard shortcuts and byte equality after **Save copy**. This exercises detection only. It cannot establish the validity of any signature.
 8. Verify the production Content Security Policy in both HTML entry points and check response headers separately. Compare a local build with the hosted release only after recording their different versions. A host may inject scripts or cookies.
 9. Report the commit, operating system, browser, checks actually run, observed results, expected results and reproducible steps. Separate untested questions from observed failures. Do not treat compatibility tests as security certification.
+
+## Additional browser checks
+
+With Playwright and its host dependencies available, run `npx playwright install firefox webkit` and `npm run test:compat`. The [compatibility suite](../test-compat.mjs) runs the signature, extraction, password, and recipient-key scenarios. It does not include the entire Chromium suite or cover Safari on Apple devices.
 
 ## Optional independent format checks
 
@@ -50,6 +54,13 @@ python3 -m venv .venv
 ```
 
 The script uses disposable test credentials and the public sample. It compares page counts and extracted text with pypdf, then checks byte equality between the two age implementations in both directions. The reference run passed all three comparisons. None of these checks requires quantum hardware.
+
+To check page removal and extraction independently, install Poppler with `pdftotext` on PATH. Both Python scripts also run structural checks when `qpdf` is available. The page selection script generates its own three-page ReportLab fixtures, examines the remaining form, bookmarks and links with pypdf, checks object slots and decoded streams with MuPDF and compares visible text using Poppler.
+
+```sh
+.venv/bin/python -m pip install reportlab PyMuPDF
+.venv/bin/python scripts/check-page-selection.py
+```
 
 ## Evidence and limits
 

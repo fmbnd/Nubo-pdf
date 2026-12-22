@@ -346,9 +346,10 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
                 />
               </label>
               <p>
-                Only the chosen pages will remain in the working copy. The
-                original file stays on your device. Bookmarks and document
-                metadata may be lost.
+                Keep only the selected pages. Extraction removes bookmarks,
+                document properties, accessibility structure and links to
+                omitted pages. Shared resources, earlier copies and drafts may
+                retain information. Do not use extraction for redaction.
               </p>
             </>
           )}

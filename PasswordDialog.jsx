@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useState } from "react";
 import { LockKeyhole, X, Download } from "lucide-react";
 import wasm from "@embedpdf/pdfium/pdfium.wasm?url";
-import { passwordIssue } from "./password-policy";
+import { passwordIssue, pdfPassword } from "./password-policy";
 import { download } from "./download";
 
 export function PasswordProtection({ pdf, busy, setBusy }) {
@@ -15,7 +15,7 @@ export function PasswordProtection({ pdf, busy, setBusy }) {
     const { password, repeat } = e.currentTarget.elements;
     const issue = passwordIssue(password.value);
     if (issue) return setError(issue);
-    if (password.value !== repeat.value)
+    if (pdfPassword(password.value) !== pdfPassword(repeat.value))
       return setError("The passwords do not match.");
     setError("");
     setBusy(true);
@@ -41,7 +41,7 @@ export function PasswordProtection({ pdf, busy, setBusy }) {
       job.postMessage({
         url: new URL(wasm, location.href).href,
         pdf,
-        password: password.value,
+        password: pdfPassword(password.value),
       });
     } catch {
       fail();
@@ -73,7 +73,8 @@ export function PasswordProtection({ pdf, busy, setBusy }) {
           <h3>PDF password · AES-256</h3>
           <p>
             Use a password to open the PDF in modern readers. Anyone with the
-            password can read and copy the contents.
+            password can read and copy the contents. Equivalent Unicode
+            characters are normalized before saving.
           </p>
           <label>
             New PDF password
@@ -128,7 +129,15 @@ export default function PasswordDialog({ onOpen, onClose }) {
     const password = input.value;
     input.value = "";
     try {
-      await onOpen(password);
+      // Preserve exact passwords from existing files. Only retry an
+      // equivalent Unicode spelling after a password-specific rejection.
+      try {
+        await onOpen(password);
+      } catch (e) {
+        const normalized = pdfPassword(password);
+        if (e.name !== "PasswordException" || password === normalized) throw e;
+        await onOpen(normalized);
+      }
     } catch {
       setError(true);
       setBusy(false);

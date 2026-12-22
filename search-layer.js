@@ -1,6 +1,5 @@
+import { loadEditable } from "./document-session.js";
 import {
-  PDFDocument,
-  PDFName,
   StandardFonts,
   pushGraphicsState,
   popGraphicsState,
@@ -89,12 +88,7 @@ function alignWords(scan) {
 }
 
 export async function searchableCopy(bytes, pages, signal) {
-  const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
-  if (
-    pdf.catalog.has(PDFName.of("Perms")) ||
-    pdf.catalog.lookup(PDFName.of("AcroForm"))?.has(PDFName.of("SigFlags"))
-  )
-    throw Error("This document may be signed. Use an unsigned copy.");
+  const pdf = await loadEditable(bytes);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   for (const scan of pages) {
     signal.throwIfAborted();

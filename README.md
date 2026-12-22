@@ -6,7 +6,7 @@
 
 Read, annotate, and export PDFs in your browser. Nubo PDF processes your documents on your device. You can use it without an account or uploading your files.
 
-**This branch is the 0.4 development preview.** The [public 0.3 web app](https://github.com/fmbnd/Nubo-pdf/tree/v0.3.0) is a separate release. This preview adds PDF passwords, read-only handling for detected signature indicators, cleanup of unreachable objects after page deletion and limited metadata cleanup. See the [review guide](docs/phase-3-review.md) for reproducible local checks and optional format interoperability tests. Use **Tools** to edit an existing passage or image, fill a form, place a signature or picture, organize pages, recognize text or compress a copy. Read the [release notes and performance results](docs/release-0.3.md). Nubo uses the [ISC license](LICENSE). Native desktop installers are not available yet.
+**This branch is the 0.4 development preview.** The [public 0.3 web app](https://github.com/fmbnd/Nubo-pdf/tree/v0.3.0) is a separate release. This preview adds PDF passwords, read-only handling for detected signature indicators, safer page extraction and deletion and limited metadata cleanup. See the [review guide](docs/phase-3-review.md) for reproducible local checks and optional format interoperability tests. Use **Tools** to edit an existing passage or image, fill a form, place a signature or picture, organize pages, recognize text or compress a copy. Read the [release notes and performance results](docs/release-0.3.md). Nubo uses the [ISC license](LICENSE). Native desktop installers are not available yet.
 
 **Before testing**, see the [security policy](SECURITY.md). Replace any password-protected copies from the first 0.4 development preview using a trusted original. For confidential work, review the build and hosting environment first.
 
@@ -50,7 +50,7 @@ Open **Tools** in the editor. Start with the sample or a disposable, unsigned co
 | Sign | Draw with a mouse, finger or stylus, adjust the width and click the page. | Places an image of your handwriting. It supplies no digital certificate or identity verification. |
 | Add image | Select a PNG or JPEG up to 15 MB and click to place it. | Re-encodes images at up to 2,048 pixels on the longer side. |
 | Edit image | Select a picture by number, preview its location, then move it or select a replacement and choose **Apply image edit**. | Edits one occurrence at a time. Positive offsets move right and down in points. Replacements fit inside the frame without stretching. Groups, clipping paths and tagged images may be unavailable. Existing OCR text stays in place. |
-| Organize pages | Move the current page, append a PDF or keep a range such as `1, 3-5`. | Extraction can discard bookmarks and metadata. Nubo rejects interactive forms as sources for append and extraction. |
+| Organize pages | Move the current page, append a PDF or keep a range such as `1, 3-5`. | Extraction drops bookmarks and document properties. Extraction and deletion remove accessibility structure and links to omitted pages. Nubo rejects interactive forms as sources for append and extraction. |
 | Recognize text | Choose Portuguese or English. Recognize one page or scan the document, then review each transcript. | Download plain text per page or make the scans searchable. A document scan skips pages that already contain text. |
 | Clear properties | Remove the document information dictionary and catalog XMP after editing. | Does not remove attachments, OCR text, comments or all identifying data. Never use it for redaction. |
 | Compress PDF | Check for savings and accept the smaller copy. | Repackages PDF objects. Image quality stays the same and scan sizes may barely change. |
@@ -79,7 +79,7 @@ The undo history stays in memory and keeps up to 16 versions. A 48 MiB budget ev
 
 Use **Protect** over HTTPS or on localhost. The original and earlier copies are untouched. **Export PDF** downloads unencrypted content from an editable document.
 
-- **Password** is selected by default. It creates a standard password-protected PDF with AES-256. Choose a long, unique password, confirm it, then select **Protect with password** and **Download protected PDF**. Open the file with **Open PDF**. Nubo supports reading, searching and saving the encrypted copy unchanged. Editing and drafts stay disabled.
+- **Password** is selected by default. It creates a standard password-protected PDF with AES-256. New PDF passwords use Unicode NFKC normalization. Choose a long, unique password, confirm it, then select **Protect with password** and **Download protected PDF**. Open the file with **Open PDF**. Nubo supports reading, searching and saving the encrypted copy unchanged. Editing and drafts stay disabled.
 - **Recipient key** creates a separate `.pdf.age` container with a recipient key and hybrid post-quantum encryption (ML-KEM-768 and X25519). The [age format](https://age-encryption.org/) requires a compatible tool. Use the steps below.
 
 1. For personal use, select **Recipient key → Create keys**. Use a unique, randomly generated passphrase. Download both keys and keep the encrypted private key separate from your passphrase. When sending to someone else, ask for their public key instead.
@@ -94,7 +94,8 @@ Use **Protect** over HTTPS or on localhost. The original and earlier copies are 
 - Notes wrap within the visible page and shift inward near the edge. Shorten the text if it cannot fit. The original text stays in place.
 - Selection and search require a usable text layer. **Recognize text** can add a layer to scans. A mixed page with existing text is skipped to avoid duplicates. Text order and alignment depend on the PDF. Notes currently use a Latin font.
 - Highlights and notes are embedded in page content. They cannot be edited as standalone comments after export.
-- **Delete page** removes unreachable PDF objects in the preview. The operation stops if a link, widget, bookmark or shared content still needs the removed page or its content. Undo history, earlier drafts and shared resources can retain data.
+- **Delete page** removes links and bookmarks to the deleted page. **Extract pages** builds a new page tree in the requested order. Both remove unreachable objects and check the saved PDF. Unresolved references, form widgets or shared content streams can stop the operation. Shared resources, undo history and earlier drafts can retain information.
+- **Tagged documents lose their accessibility structure during deletion and extraction.** Keep the original and check reading order and accessibility before sharing. The preview does not rebuild the structure tree.
 - **Never use these tools for redaction.** Earlier revisions, hidden objects and metadata may still contain private information.
 
 ## Host the website and editor
@@ -112,7 +113,7 @@ See the [four phases](PRODUCT.md) and the [Phase 4 research proposal](docs/phase
 
 ## Test and contribute
 
-After installing dependencies, run the browser test.
+After installing dependencies, run the Chromium suite and the optional large-document test.
 
 ```sh
 npx playwright install chromium
@@ -122,7 +123,9 @@ npm run test:large
 
 The suite builds the production site and opens the editor from the home page, checks the thumbnail and zoom controls, navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. It also exercises search, selection, keyboard shortcuts, dark mode, draft restoration and offline export. The [editing tests](test-editing.mjs) use an offline browser to check replacement and overflow handling, page order, exported form values, signatures, images, compression and two OCR languages, repeated image resources, rotated scans, search after reloading an export and duplicate layer prevention. The protection tests check that a protected copy reopens byte for byte. They also cover an incorrect passphrase, a mismatched key, a modified file and rejection of classic-only public keys. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.
 
-The [safety tests](test-safety.mjs) check the Web Crypto dependency on each password export, fail-closed behavior, read-only signature handling, removal of orphan streams, retained bookmarks and form fields, and long notes near a page edge. Use [private reporting](SECURITY.md) for security issues.
+To repeat the focused compatibility checks locally, run `npx playwright install firefox webkit` followed by `npm run test:compat`. These checks cover page selection, signatures, offline PDF passwords and hybrid file protection. See the [review guide](docs/phase-3-review.md) for independent file checks.
+
+The [page selection tests](test-page-selection.mjs) cover links to omitted pages, retained destinations, structure tags, bookmark pruning and signed inputs passed directly to edit functions. The [safety tests](test-safety.mjs) check the Web Crypto dependency on each password export, fail-closed behavior, read-only signature handling, removal of orphan streams, retained bookmarks and form fields, and long notes near a page edge. Use [private reporting](SECURITY.md) for security issues.
 
 To [report a bug](https://github.com/fmbnd/Nubo-pdf/issues/new), include your operating system, browser version, steps to reproduce, expected result, and actual result. Only share sample files with fictional data.
 
