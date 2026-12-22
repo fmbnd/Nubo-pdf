@@ -1,31 +1,13 @@
-import { PDFDocument, PDFName, PDFRef, PDFDict } from "pdf-lib";
+import { PDFDocument, PDFName, PDFRef } from "pdf-lib";
+
+import { requireUnsigned } from "./document-session.js";
 
 const metadata = PDFName.of("Metadata");
-const signature = PDFName.of("Sig");
-function containsSignature(pdf) {
-  if (
-    pdf.catalog.has(PDFName.of("Perms")) ||
-    pdf.catalog.lookup(PDFName.of("AcroForm"))?.has(PDFName.of("SigFlags"))
-  )
-    return true;
-  return pdf.context
-    .enumerateIndirectObjects()
-    .some(
-      ([, object]) =>
-        object instanceof PDFDict &&
-        (object.get(PDFName.of("Type")) === signature ||
-          object.get(PDFName.of("FT")) === signature),
-    );
-}
-
 // Limit this operation to the document Info dictionary and catalog XMP.
 // Avoid pdf-lib's automatic creation of fresh dates and producer metadata.
 export async function clearProperties(bytes) {
   const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
-  if (containsSignature(pdf))
-    throw Error(
-      "This file may contain signatures. Choose an unsigned original.",
-    );
+  requireUnsigned(pdf);
   const { context, catalog } = pdf;
   const info = context.trailerInfo.Info;
   const xmp = catalog.get(metadata);

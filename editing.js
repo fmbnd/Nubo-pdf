@@ -6,6 +6,7 @@ import {
   PDFDropdown,
   PDFRadioGroup,
 } from "pdf-lib";
+import { requireUnsigned } from "./document-session.js";
 import wasm from "@embedpdf/pdfium/pdfium.wasm?url";
 
 // Use a separate worker for each action. Never send PDF bytes to a network API.
@@ -119,7 +120,10 @@ export async function organize(bytes, page, action, value) {
     return { bytes: await pdf.save(), page: at };
   }
   if (action === "append") {
-    const input = await PDFDocument.load(await value.arrayBuffer());
+    const input = await PDFDocument.load(await value.arrayBuffer(), {
+      throwOnInvalidObject: true,
+    });
+    requireUnsigned(input);
     if (fieldsOf(input).length)
       throw Error(
         "Appending interactive forms could lose field data. Choose a plain PDF.",

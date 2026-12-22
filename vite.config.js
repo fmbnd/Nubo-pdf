@@ -4,6 +4,53 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 
+// Enforce the document policy even on static servers without custom headers.
+// Supported hosts can also apply the headers to assets, including workers.
+const policy = [
+  "default-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "object-src 'none'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "worker-src 'self'",
+  "connect-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data: blob:",
+  "img-src 'self' data: blob:",
+].join("; ");
+const headers = {
+  "Content-Security-Policy": policy + "; frame-ancestors 'none'",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+function securityHeaders() {
+  return {
+    name: "nubo-security-headers",
+    apply: "build",
+    transformIndexHtml() {
+      return [
+        {
+          tag: "meta",
+          attrs: { "http-equiv": "Content-Security-Policy", content: policy },
+          injectTo: "head-prepend",
+        },
+      ];
+    },
+    generateBundle() {
+      this.emitFile({
+        type: "asset",
+        fileName: "_headers",
+        source:
+          "/*\n" +
+          Object.entries(headers)
+            .map(([name, value]) => "  " + name + ": " + value + "\n")
+            .join(""),
+      });
+    },
+  };
+}
+
 // Tesseract looks up <language>.traineddata.gz by name. Serve these exact
 // paths on the same origin in dev and include them in the offline build.
 function localOCR() {
@@ -54,7 +101,7 @@ function offlineReader() {
       const worker = readFileSync(new URL("./sw.js", import.meta.url), "utf8");
       const hash = createHash("sha256").update(worker);
       const files = Object.keys(bundle)
-        .filter((path) => !path.endsWith(".map"))
+        .filter((path) => path !== "_headers" && !path.endsWith(".map"))
         .sort();
       for (const path of files) {
         const output = bundle[path];
@@ -87,7 +134,8 @@ function offlineReader() {
 
 export default defineConfig({
   base: "./",
-  plugins: [localOCR(), offlineReader()],
+  plugins: [securityHeaders(), localOCR(), offlineReader()],
+  preview: { headers },
   build: {
     rolldownOptions: {
       input: {

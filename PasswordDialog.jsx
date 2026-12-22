@@ -1,10 +1,10 @@
 import React, { useRef, useEffect, useState } from "react";
 import { LockKeyhole, X, Download } from "lucide-react";
 import wasm from "@embedpdf/pdfium/pdfium.wasm?url";
-import { passwordIssue } from "./password-pdf";
+import { passwordIssue } from "./password-policy";
 import { download } from "./download";
 
-export function BasicProtection({ pdf, busy, setBusy }) {
+export function PasswordProtection({ pdf, busy, setBusy }) {
   const [ready, setReady] = useState(null);
   const [error, setError] = useState("");
   const worker = useRef(null);

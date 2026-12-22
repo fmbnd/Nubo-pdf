@@ -6,7 +6,9 @@
 
 Read, annotate, and export PDFs in your browser. Nubo PDF processes your documents on your device. You can use it without an account or uploading your files.
 
-**This branch is the 0.4 development preview.** The [public 0.3 web app](https://github.com/fmbnd/Nubo-pdf/tree/v0.3.0) is a separate release. This preview adds PDF passwords, a protection level selector and limited metadata cleanup. See the [review guide](docs/phase-3-review.md) for reproducible local checks and optional format interoperability tests. Use **Tools** to edit an existing passage or image, fill a form, place a signature or picture, organize pages, recognize text or compress a copy. Read the [release notes and performance results](docs/release-0.3.md). Nubo uses the [ISC license](LICENSE). Native desktop installers are not available yet.
+**This branch is the 0.4 development preview.** The [public 0.3 web app](https://github.com/fmbnd/Nubo-pdf/tree/v0.3.0) is a separate release. This preview adds PDF passwords, read-only handling for detected signature indicators, cleanup of unreachable objects after page deletion and limited metadata cleanup. See the [review guide](docs/phase-3-review.md) for reproducible local checks and optional format interoperability tests. Use **Tools** to edit an existing passage or image, fill a form, place a signature or picture, organize pages, recognize text or compress a copy. Read the [release notes and performance results](docs/release-0.3.md). Nubo uses the [ISC license](LICENSE). Native desktop installers are not available yet.
+
+**Before testing**, see the [security policy](SECURITY.md). Replace any password-protected copies from the first 0.4 development preview using a trusted original. For confidential work, review the build and hosting environment first.
 
 ## Run locally
 
@@ -77,10 +79,10 @@ The undo history stays in memory and keeps up to 16 versions. A 48 MiB budget ev
 
 Use **Protect** over HTTPS or on localhost. The original and earlier copies are untouched. **Export PDF** downloads unencrypted content from an editable document.
 
-- **Basic** creates a standard password-protected PDF with AES-256. Choose a long, unique password, confirm it, then select **Protect with password** and **Download protected PDF**. Open the file with **Open PDF**. Nubo supports reading, searching and saving the encrypted copy unchanged. Editing and drafts stay disabled.
-- **High** creates a separate `.pdf.age` container with a recipient key and hybrid post-quantum encryption (ML-KEM-768 and X25519). The [age format](https://age-encryption.org/) requires a compatible tool. Use the steps below.
+- **Password** is selected by default. It creates a standard password-protected PDF with AES-256. Choose a long, unique password, confirm it, then select **Protect with password** and **Download protected PDF**. Open the file with **Open PDF**. Nubo supports reading, searching and saving the encrypted copy unchanged. Editing and drafts stay disabled.
+- **Recipient key** creates a separate `.pdf.age` container with a recipient key and hybrid post-quantum encryption (ML-KEM-768 and X25519). The [age format](https://age-encryption.org/) requires a compatible tool. Use the steps below.
 
-1. For personal use, select **Create keys**. Use a unique, randomly generated passphrase. Download both keys and keep the encrypted private key separate from your passphrase. When sending to someone else, ask for their public key instead.
+1. For personal use, select **Recipient key → Create keys**. Use a unique, randomly generated passphrase. Download both keys and keep the encrypted private key separate from your passphrase. When sending to someone else, ask for their public key instead.
 2. Under **Encrypt**, select the recipient’s public key file. Compare the full fingerprint with them through a trusted channel. Select **Encrypt copy**, then **Download encrypted copy**.
 3. Test **Unlock** with the downloaded `Protected.pdf.age`, the matching encrypted private key and its passphrase. Only the key holder can do this. Ordinary PDF viewers need the decrypted PDF.
 
@@ -88,15 +90,18 @@ Use **Protect** over HTTPS or on localhost. The original and earlier copies are 
 
 ## Current limitations
 
-- Use unsigned PDFs without passwords for editing. Password-protected PDFs open for reading only. Large scans can exceed available memory, especially on phones. Editing a signed file can invalidate its digital signatures.
-- Notes add text to the page. The original text stays in place.
+- Use unsigned PDFs without passwords for editing. Password-protected PDFs open for reading only. Large scans can exceed available memory, especially on phones. The preview switches to read-only mode if it detects a signature indicator or cannot inspect a file. It may flag empty signature fields. Nubo does not verify certificates or signature validity.
+- Notes wrap within the visible page and shift inward near the edge. Shorten the text if it cannot fit. The original text stays in place.
 - Selection and search require a usable text layer. **Recognize text** can add a layer to scans. A mixed page with existing text is skipped to avoid duplicates. Text order and alignment depend on the PDF. Notes currently use a Latin font.
 - Highlights and notes are embedded in page content. They cannot be edited as standalone comments after export.
+- **Delete page** removes unreachable PDF objects in the preview. The operation stops if a link, widget, bookmark or shared content still needs the removed page or its content. Undo history, earlier drafts and shared resources can retain data.
 - **Never use these tools for redaction.** Earlier revisions, hidden objects and metadata may still contain private information.
 
 ## Host the website and editor
 
 Run `npm ci` and `npm run build` with Node.js 24. Serve the contents of `dist/` over HTTPS. The site works at the domain root or in a subdirectory such as `/Nubo-pdf/`. The home page is `index.html` and the editor is `editor.html`. Both use relative URLs. No backend is required.
+
+The production HTML includes a Content Security Policy with `connect-src 'self'`. The preview server and the generated `_headers` file also set response headers for workers, framing, referrers and MIME types. Configure your server explicitly if it ignores `_headers`. Verify the final responses and any injected scripts on the deployed host. A hosting provider can log visits, set cookies or modify delivered code. Local development with Vite does not enforce the production policy.
 
 - On [Cloudflare Pages](https://developers.cloudflare.com/pages/get-started/git-integration/), connect the repository, use `npm run build` and set the output directory to `dist`. For a manual deployment, [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) accepts a ZIP with `index.html` at its root. Choose Git integration from the start if you want automatic updates.
 - On [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), select GitHub Actions as the publishing source and configure a Pages workflow to build the project and upload `dist/` as the Pages artifact. The existing test workflow only checks the build.
@@ -116,6 +121,8 @@ npm run test:large
 ```
 
 The suite builds the production site and opens the editor from the home page, checks the thumbnail and zoom controls, navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. It also exercises search, selection, keyboard shortcuts, dark mode, draft restoration and offline export. The [editing tests](test-editing.mjs) use an offline browser to check replacement and overflow handling, page order, exported form values, signatures, images, compression and two OCR languages, repeated image resources, rotated scans, search after reloading an export and duplicate layer prevention. The protection tests check that a protected copy reopens byte for byte. They also cover an incorrect passphrase, a mismatched key, a modified file and rejection of classic-only public keys. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.
+
+The [safety tests](test-safety.mjs) check the Web Crypto dependency on each password export, fail-closed behavior, read-only signature handling, removal of orphan streams, retained bookmarks and form fields, and long notes near a page edge. Use [private reporting](SECURITY.md) for security issues.
 
 To [report a bug](https://github.com/fmbnd/Nubo-pdf/issues/new), include your operating system, browser version, steps to reproduce, expected result, and actual result. Only share sample files with fictional data.
 

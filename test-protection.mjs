@@ -44,6 +44,7 @@ export async function testProtection(browser, url) {
   await button("Rotate page clockwise").click();
   const edited = await download("Export PDF");
   await button("Protect").click();
+  await button("Recipient key").click();
   await button("Create keys").click();
   const password = randomUUID();
   await page.getByLabel("New passphrase").fill(password);

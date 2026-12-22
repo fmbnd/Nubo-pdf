@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from "react";
 import { LockKeyhole, Download, X, ShieldCheck } from "lucide-react";
 import { download } from "./download";
-import { BasicProtection } from "./PasswordDialog";
+import { PasswordProtection } from "./PasswordDialog";
 import "./protection.css";
 
 const tabs = { encrypt: "Encrypt", unlock: "Unlock", create: "Create keys" };
@@ -42,7 +42,7 @@ export default function ProtectionDialog({
 }) {
   const dialog = useRef(null);
   const worker = useRef(null);
-  const [level, setLevel] = useState("high");
+  const [method, setMethod] = useState(initialFile ? "recipient" : "password");
   const [action, setAction] = useState(initialFile ? "unlock" : "encrypt");
   const [file, setFile] = useState(initialFile);
   const [recipient, setRecipient] = useState(null);
@@ -185,21 +185,21 @@ export default function ProtectionDialog({
         </button>
       </div>
       {!initialFile && (
-        <div className="levels" role="group" aria-label="Protection level">
+        <div className="levels" role="group" aria-label="Protection method">
           {[
-            ["basic", "Basic", "PDF password"],
-            ["high", "High", "Hybrid keys"],
+            ["password", "Password", "PDF · AES-256"],
+            ["recipient", "Recipient key", "Hybrid · age"],
           ].map(([id, name, detail]) => (
             <button
               type="button"
               key={id}
               aria-label={name}
               disabled={busy}
-              aria-pressed={level === id}
+              aria-pressed={method === id}
               onClick={() => {
-                if (level !== id) {
+                if (method !== id) {
                   switchTab("encrypt");
-                  setLevel(id);
+                  setMethod(id);
                 }
               }}
             >
@@ -211,8 +211,8 @@ export default function ProtectionDialog({
       )}
       {!secure ? (
         <p role="alert">Protection requires HTTPS or localhost.</p>
-      ) : level === "basic" ? (
-        <BasicProtection {...{ pdf, busy, setBusy }} />
+      ) : method === "password" ? (
+        <PasswordProtection {...{ pdf, busy, setBusy }} />
       ) : (
         <>
           <p className="protection-sub">
@@ -224,19 +224,21 @@ export default function ProtectionDialog({
             role="group"
             aria-label="Protection options"
           >
-            {Object.entries(tabs).map(([id, title]) => (
-              <button
-                type="button"
-                key={id}
-                disabled={busy}
-                aria-pressed={id === action}
-                onClick={() => {
-                  if (id !== action) switchTab(id);
-                }}
-              >
-                {title}
-              </button>
-            ))}
+            {Object.entries(tabs)
+              .filter(([id]) => !initialFile || id === "unlock")
+              .map(([id, title]) => (
+                <button
+                  type="button"
+                  key={id}
+                  disabled={busy}
+                  aria-pressed={id === action}
+                  onClick={() => {
+                    if (id !== action) switchTab(id);
+                  }}
+                >
+                  {title}
+                </button>
+              ))}
           </div>
           <form key={action} method="dialog" onSubmit={submit}>
             {action === "encrypt" &&

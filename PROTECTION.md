@@ -2,22 +2,24 @@
 
 **Experimental.** Try the included sample first. This integration has functional tests and has not had an independent security audit. Keep a separate secure backup of anything important.
 
-## Choose the protection level
+## Choose a protection method
 
-| Level | What you download | What the recipient needs |
+| Method | What you download | What the recipient needs |
 | --- | --- | --- |
-| Basic | A standard PDF protected with AES-256, revision 6 | The shared password and a compatible PDF reader |
-| High | A hybrid age file containing the PDF | A matching private identity, its passphrase and Nubo or a compatible age tool |
+| Password | A standard PDF protected with AES-256, revision 6 | The shared password and a compatible PDF reader |
+| Recipient key | A hybrid age file containing the PDF | A matching private identity, its passphrase and Nubo or a compatible age tool |
 
-### Basic PDF password
+### Password
 
-Choose **Protect → Basic** on an editable, unsigned document. Enter and confirm a unique password, then choose **Protect with password → Download protected PDF**. Prefer a randomly generated password from a password manager. Nubo requires 12 or more characters, limits input to 127 UTF-8 bytes and checks the result with PDFium before enabling the download. Send the password through a separate trusted channel. Anyone with the password has full access to the document.
+Choose **Protect → Password** on an editable, unsigned document. Enter and confirm a unique password, then choose **Protect with password → Download protected PDF**. Prefer a randomly generated password from a password manager. Nubo requires 12 or more characters, limits input to 127 UTF-8 bytes and checks the result with PDFium before enabling the download. Send the password through a separate trusted channel. Anyone with the password has full access to the document.
+
+Password is the default in the 0.4 preview. The export worker uses [LibPDF](https://www.npmjs.com/package/@libpdf/core) with AES-256 and Web Crypto randomness. PDFium independently checks the password, encryption revision and page count before download. An unavailable randomness provider or failed verification stops the export. See [the security policy](SECURITY.md) for advice about older development copies.
 
 Open the protected PDF with **Open PDF**. Nubo uses PDF.js for read-only viewing and searching. **Save copy** downloads the original encrypted bytes. Editing, browser drafts and re-protection are disabled for this viewing mode. Keep an editable source separately if you need one.
 
-### High hybrid encryption
+### Recipient key
 
-Choose **Protect → High** to generate test keys, encrypt or unlock a copy. The PDF goes into a separate age container. Test the complete workflow before relying on it. A reliable backup matters because no recovery service is available.
+Choose **Protect → Recipient key** to generate test keys, encrypt or unlock a copy. The PDF goes into a separate age container. Test the complete workflow before relying on it. A reliable backup matters because no recovery service is available.
 
 ## Choose the right file
 
@@ -26,12 +28,12 @@ Choose **Protect → High** to generate test keys, encrypt or unlock a copy. The
 | `Nubo-public-….txt` | Give this public key to people who want to send you files. Verify its fingerprint separately. |
 | `Nubo-private-….key.age` | Keep this encrypted private key secret. Back it up separately from the passphrase. Never send it with a document. |
 | `Protected.pdf.age` | Share this encrypted copy with the intended recipient. It contains the current PDF, including edits. Rename it if needed, keeping the .age extension. A filename may reveal sensitive information. |
-| `Protected.pdf` | A Basic export prompts for the PDF password. |
+| `Protected.pdf` | A password-protected export prompts for the PDF password. |
 | Regular `*.pdf` | A regular export is readable by anyone with the file. Protecting a copy leaves the original, older exports and backups as they were. |
 
-## First use with High
+## First use with a recipient key
 
-1. Run a trusted build on localhost or over HTTPS. Open **Protect → Create keys**.
+1. Run a trusted build on localhost or over HTTPS. Open **Protect → Recipient key → Create keys**.
 2. Use a long random passphrase from a password manager. Nubo requires at least 16 characters. Length alone cannot guarantee strength.
 3. Select **Generate key pair**. Download your encrypted private key first and then your public key. Check both files before closing the dialog. Save a backup of your encrypted private key outside the downloads folder.
 4. Under **Encrypt**, choose your own public key. Check its fingerprint against the one shown during key creation. Choose **Encrypt copy → Download encrypted copy**.
@@ -41,9 +43,9 @@ To receive a document, share **only your public key**. To send a document, selec
 
 Only one recipient is supported per export. If you encrypt for another person, your own key cannot reopen their copy. Make a separate protected copy for yourself if needed.
 
-## After unlocking a High copy
+## After unlocking an age file
 
-The PDF is readable in the tab, and its edit history stays in memory. Nubo disables local drafts for the unlocked document. Protecting a copy of a regular PDF leaves any previously enabled, unencrypted browser drafts intact. Use **Reader settings** to remove those drafts separately. To save changes with protection, choose **Protect → Encrypt** again and verify the recipient. **Export unencrypted PDF** explicitly asks for confirmation. Close the tab when done. Nubo provides no guarantee of secure memory erasure.
+The PDF is readable in the tab. Files with signature indicators open read-only. Other supported files can be edited in memory. Nubo disables local drafts for the unlocked document. Protecting a copy of a regular PDF leaves any previously enabled, unencrypted browser drafts intact. Use **Reader settings** to remove those drafts separately. To save changes to an editable document with protection, choose **Protect → Recipient key → Encrypt** again and verify the recipient. **Export unencrypted PDF** explicitly asks for confirmation. Close the tab when done. Nubo provides no guarantee of secure memory erasure.
 
 Anyone with the public key can create an encrypted file for that recipient. Successful decryption establishes neither sender identity nor the safety of the embedded document. Open files only from trusted sources.
 

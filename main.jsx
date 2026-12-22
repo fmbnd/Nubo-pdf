@@ -38,6 +38,8 @@ import { readDraft, saveDraft, deleteDraft } from "./drafts";
 import ReaderSettings from "./ReaderSettings";
 import Toolbox from "./Toolbox";
 import Thumbnail from "./Thumbnail";
+import { drawNote } from "./notes.js";
+import { documentAccess, deletePage } from "./document-session.js";
 import { nextHistory } from "./history";
 import ProtectionDialog from "./ProtectionDialog";
 import PasswordDialog from "./PasswordDialog";
@@ -117,9 +119,11 @@ function App() {
         if (!response.ok) throw Error();
         const bytes = new Uint8Array(await response.arrayBuffer());
         const doc = await openDocument(bytes);
+        const access = await documentAccess(bytes);
         if (!active) return doc.loadingTask.destroy();
         setData({
           doc,
+          ...access,
           name: "Guide.pdf",
           list: [bytes],
           original: new WeakSet([bytes]),
@@ -154,8 +158,8 @@ function App() {
       alert(
         /WinAnsi/.test(e.message)
           ? "This note contains unsupported characters. Try Latin text."
-          : "Could not complete this action. Check that the PDF is valid and has no password. " +
-              e.message,
+          : e.message ||
+              "Could not complete this action. Check that the PDF is valid and has no password.",
       );
     } finally {
       setBusy(false);
@@ -189,17 +193,20 @@ function App() {
     saved = null,
     password,
   ) {
-    const nextDoc = await openDocument(bytes, password);
+    const [nextDoc, access] = await Promise.all([
+      openDocument(bytes, password),
+      documentAccess(bytes, password !== undefined),
+    ]);
     setData({
       doc: nextDoc,
       name: filename,
       list: [bytes],
       i: 0,
       unlocked,
-      readOnly: password !== undefined,
+      ...access,
       start: Math.min(saved?.page || 1, nextDoc.numPages),
       original: new WeakSet(saved ? [] : [bytes]),
-      draft: saved,
+      draft: access.readOnly ? null : saved,
     });
     setWarning("");
     setDownloaded(null);
@@ -225,7 +232,7 @@ function App() {
   }
 
   async function persist(next, number) {
-    if (next.unlocked) return next;
+    if (next.unlocked || next.readOnly) return next;
     try {
       const draft = await saveDraft(next, number);
       setWarning("");
@@ -270,6 +277,7 @@ function App() {
     });
   }
   async function show(history, index, preservePosition = true, start = page) {
+    if (data.readOnly) return;
     const nextDoc = await openDocument(history[index]);
     const position = preservePosition
       ? { top: container.current.scrollTop, left: container.current.scrollLeft }
@@ -285,6 +293,7 @@ function App() {
     setData(draft ? await persist(next, next.start) : next);
   }
   async function applyBytes(bytes, start = page, preservePosition = true) {
+    if (data.readOnly) return;
     const history = nextHistory(list, i, bytes);
     await show(history, history.length - 1, preservePosition, start);
     setToolbox(false);
@@ -386,20 +395,10 @@ function App() {
   function addNote(event) {
     const element = event.target.closest(".page");
     if (!element || mode !== "Add note" || !note.trim() || busy) return;
-    const { x, y, index } = reader.point(element, event.clientX, event.clientY);
-    change((pdf) => {
-      const p = pdf.getPage(index);
-      p.drawText(note, {
-        x,
-        y,
-        size: 16,
-        rotate: degrees(p.getRotation().angle),
-        color: rgb(0.06, 0.18, 0.45),
-      });
-    });
+    change((pdf) => drawNote(pdf, note, element, event, reader.point));
   }
   function save() {
-    if (data.readOnly) {
+    if (data.passwordProtected) {
       download(list[i], "Protected.pdf", "application/pdf");
       return;
     }
@@ -410,7 +409,8 @@ function App() {
       return;
     download(
       list[i],
-      name.replace(/\.pdf$/i, "") + "-edited.pdf",
+      name.replace(/\.pdf$/i, "") +
+        (data.readOnly ? "-copy.pdf" : "-edited.pdf"),
       "application/pdf",
     );
     setDownloaded(new WeakSet([list[i]]));
@@ -547,7 +547,7 @@ function App() {
           title="Download a copy (Ctrl S)"
         >
           <Download />
-          {data.readOnly
+          {data.readOnly && (!data.unlocked || data.passwordProtected)
             ? "Save copy"
             : data.unlocked
               ? "Export unencrypted PDF"
@@ -609,9 +609,17 @@ function App() {
         </div>
         <div className="toolbar-center">
           {data.readOnly ? (
-            <span className="read-only">
+            <span
+              className="read-only"
+              role="note"
+              title={
+                data.signatureDetected
+                  ? "Nubo has not verified this signature. Saving a copy preserves the original PDF bytes."
+                  : "Editing is disabled for this document."
+              }
+            >
               <LockKeyhole />
-              Password protected · Read only
+              {data.reason} · Read only
             </span>
           ) : (
             <>
@@ -659,8 +667,16 @@ function App() {
                 aria-label="Delete page"
                 disabled={doc.numPages === 1}
                 onClick={() =>
-                  confirm("Delete this page?") &&
-                  change((pdf) => pdf.removePage(page - 1), false)
+                  confirm(
+                    "Delete this page from the working copy? Shared resources, earlier versions and drafts may retain information. Page deletion is not secure redaction.",
+                  ) &&
+                  run(async () =>
+                    applyBytes(
+                      await deletePage(list[i], page - 1),
+                      page,
+                      false,
+                    ),
+                  )
                 }
               >
                 <Trash2 />
@@ -895,7 +911,7 @@ function App() {
           </button>
         </div>
       </footer>
-      {toolbox && (
+      {toolbox && !data.readOnly && (
         <Toolbox
           bytes={list[i]}
           page={page}
@@ -929,7 +945,8 @@ function App() {
           }}
         />
       ) : (
-        protection && (
+        protection &&
+        (!data.readOnly || protection.file) && (
           <ProtectionDialog
             pdf={list[i]}
             initialFile={protection.file}

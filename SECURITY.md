@@ -1,0 +1,19 @@
+# Security policy
+
+Nubo PDF is pre-release software. The public 0.3 editor and the Phase 3 development branch have different behavior. Include the exact URL or commit in a report. No version has completed an independent security audit.
+
+## Report a security concern
+
+Do not disclose sensitive details in a public issue, pull request or discussion. Check the [repository Security tab](https://github.com/fmbnd/Nubo-pdf/security) for **Report a vulnerability**. If unavailable, ask the maintainer in a public issue to enable private reporting. Keep that request generic and wait for a private channel before sharing details.
+
+In the private report, include the affected build, operating system, browser, expected behavior, observed behavior and the smallest reproducible example using fictional data. Omit private documents, credentials, keys, personal data and unfiltered browser logs. Please coordinate public disclosure with the maintainer and any affected upstream project.
+
+## Before using the preview
+
+- Use synthetic documents for testing. Keep the original separately and verify every important export with another reader.
+- Replace password-protected copies created by the initial 0.4 development preview (`0.4.0-dev.0`) from trusted originals using a trusted tool and fresh passwords. Updating the app does not change earlier downloads. The public 0.3 editor did not offer PDF password export.
+- Avoid editing digitally signed originals. The Phase 3 preview opens files with signature indicators or failed inspection in read-only mode. Signature authenticity, certificate trust and timestamps are unverified. The 0.3 release lacks this general editing restriction.
+- Never rely on deleting a page, clearing properties or covering text to redact information. Earlier copies, drafts, attachments, shared resources and undo history can retain content. The 0.3 release may also keep removed pages in the exported PDF.
+- Use a trusted local build when the hosting environment matters. A hosting provider can change delivered code, set cookies or log requests. Browser extensions, downloaded files and local storage are outside the protection of the web app.
+
+See [the protection guide](PROTECTION.md) for key backup, recipient verification and format limits. See [the review guide](docs/phase-3-review.md) for functional and interoperability checks.

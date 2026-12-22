@@ -1,31 +1,25 @@
+import { PDF } from "@libpdf/core";
 import { objects } from "./pdf-objects.js";
+import { passwordIssue } from "./password-policy.js";
 
-// PDFium implements the standard PDF security handler. Basic protection
-// controls opening the document, not printing or editing after opening.
-const allowedOperations = 0x0f3c;
-export function passwordIssue(password) {
-  if (Array.from(password.trim()).length < 12)
-    return "Use a unique password with at least 12 characters.";
-  if (
-    /[\0\r\n]/.test(password) ||
-    new TextEncoder().encode(password).length > 127
-  )
-    return "Use a single line of at most 127 UTF-8 bytes.";
-  return "";
-}
-export function passwordCopy(lib, bytes, password) {
+// Only use the standard AES-256 writer backed by Web Crypto. PDFium is
+// an independent reader here. A failure in either step cancels the export.
+export async function passwordCopy(lib, bytes, password) {
   if (passwordIssue(password)) throw Error("Invalid PDF password.");
-  const { inspect, save } = objects(lib, 1);
-  let count;
-  const result = inspect(bytes, (doc) => {
-    count = lib.FPDF_GetPageCount(doc);
-    if (
-      lib.EPDF_IsEncrypted(doc) ||
-      !lib.EPDF_SetEncryption(doc, password, password, allowedOperations)
-    )
-      throw Error("Could not set PDF protection.");
-    return save(doc);
+  if (typeof globalThis.crypto?.getRandomValues !== "function")
+    throw Error("Web Crypto is required for password protection.");
+  const count = objects(lib, 1).inspect(bytes, (doc) => {
+    if (lib.EPDF_IsEncrypted(doc)) throw Error("Already protected.");
+    return lib.FPDF_GetPageCount(doc);
   });
+  const pdf = await PDF.load(bytes);
+  pdf.setProtection({
+    userPassword: password,
+    ownerPassword: password,
+    algorithm: "AES-256",
+    encryptMetadata: true,
+  });
+  const result = await pdf.save();
   // Reopen the result with its intended password and verify the format
   // before offering any download. Never fall back to an unprotected copy.
   const m = lib.pdfium;

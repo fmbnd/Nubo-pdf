@@ -30,9 +30,9 @@ with tempfile.TemporaryDirectory() as folder:
     run_nubo("""
 const lib = await init({ wasmBinary: read('node_modules/@embedpdf/pdfium/dist/pdfium.wasm') });
 lib.PDFiumExt_Init();
-write(dir+'Basic.pdf',passwordCopy(lib,pdf,password));
+write(dir+'Password.pdf',await passwordCopy(lib,pdf,password));
 """, folder, basic)
-    reader = PdfReader(Path(folder, 'Basic.pdf'))
+    reader = PdfReader(Path(folder, 'Password.pdf'))
     if not reader.is_encrypted or not reader.decrypt(basic):
         raise RuntimeError('pypdf could not open the password-protected PDF')
     original = PdfReader(sample)
@@ -40,7 +40,7 @@ write(dir+'Basic.pdf',passwordCopy(lib,pdf,password));
         a.extract_text() != b.extract_text() for a, b in zip(reader.pages, original.pages)
     ):
         raise RuntimeError('Page count or text changed')
-    print('Basic: pypdf opened the protected copy. Page counts and text match.')
+    print('Password: pypdf opened the protected copy. Page counts and text match.')
 
     phrase = secrets.token_urlsafe(32)
     run_nubo("""
@@ -61,11 +61,11 @@ write(dir+'Protected.pdf.age',await protectPdf(pdf,recipient));
         child.close()
     if child.exitstatus or sample.read_bytes() != Path(folder, 'recovered.pdf').read_bytes():
         raise RuntimeError('age did not recover the original PDF')
-    print('High: age opened the Nubo file. All bytes match.')
+    print('Recipient key: age opened the Nubo file. All bytes match.')
     subprocess.run(['age','-R','public.txt','-o','external.pdf.age',str(sample)],
                    cwd=folder, check=True)
     run_nubo("""
 const recovered=await unlockPdf(read(dir+'external.pdf.age'),read(dir+'test.key.age'),password);
 if(!pdf.equals(recovered))throw Error('PDF bytes differ');
 """, folder, phrase)
-    print('High: Nubo opened the age file. All bytes match.')
+    print('Recipient key: Nubo opened the age file. All bytes match.')

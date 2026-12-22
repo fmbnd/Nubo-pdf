@@ -10,8 +10,15 @@ The [README](README.md) lists what works today. The proposals below include both
 | --- | --- | --- |
 | 1 · 0.2 | Select and copy text, find passages, highlight selected ranges, scroll continuously, switch themes, use keyboard shortcuts, recover opted-in drafts and reopen the reader offline | Implemented in the web prototype. See the [usage and limits](README.md). |
 | 2 · 0.3 | Original text and image editing, forms, handwritten signatures, page assembly, compression and OCR | Released in the [0.3 web app](docs/release-0.3.md). |
-| 3 · 0.4 | Password and hybrid protection, metadata cleanup, secure redaction, signature verification, key management and an independent security review | In progress. The [preview](docs/phase-3-review.md) includes the protection selector and limited document property cleanup. |
+| 3 · 0.4 | Password and hybrid protection, metadata cleanup, secure redaction, signature verification, key management and an independent security review | In progress. The [preview](docs/phase-3-review.md) includes password and recipient-key exports, limited property cleanup, read-only handling of signature indicators and cleanup of orphaned objects after deleting a page. |
 | 4 · 1.0 | Desktop distribution, verified updates, localization and launch. Investigate [blockchain concepts, post-quantum signatures and a separate cryptocurrency feasibility study](docs/phase-4-security.md). | Planned. Security research is exploratory. |
+
+## Phase 3 release checks
+
+- Run the [review checklist](docs/phase-3-review.md) and independent format checks. Review the export dependencies, failure paths and limitations with an independent security reviewer.
+- Confirm the final host serves the intended application, headers and scripts. Inspect cookies and requests separately from local document processing. Prefer a dedicated origin without injected scripts.
+- Check the reader, forms, signed documents, offline mode and exports with real-world, non-confidential fixtures, assistive technology and additional browsers. Extend automated checks to Firefox and WebKit.
+- Treat signature validation and secure redaction as separate projects with independent acceptance tests. Page deletion, metadata cleanup and visual overlays cannot substitute for redaction.
 
 ## Phase 2 validation and follow-up
 

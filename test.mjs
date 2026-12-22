@@ -1,3 +1,4 @@
+import { testSafety } from "./test-safety.mjs";
 import { testPassword } from "./test-password.mjs";
 import { testEditing } from "./test-editing.mjs";
 import { testProtection } from "./test-protection.mjs";
@@ -31,10 +32,21 @@ try {
     await dialog.dismiss();
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
+  async function checkPolicy() {
+    const policy = await page
+      .locator('meta[http-equiv="Content-Security-Policy"]')
+      .getAttribute("content");
+    assert.ok(policy.split("; ").includes("connect-src 'self'"));
+    assert.ok(
+      policy.split("; ").includes("script-src 'self' 'wasm-unsafe-eval'"),
+    );
+  }
   await page.goto("http://localhost:5278/");
+  await checkPolicy();
   await page.getByRole("heading", { name: /Your documents/ }).waitFor();
   await page.getByRole("link", { name: "Open editor" }).click();
   await page.waitForURL("**/editor.html");
+  await checkPolicy();
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
   assert.equal(await page.title(), "Nubo PDF");
   await page.getByRole("link", { name: "Nubo PDF" }).waitFor();
@@ -55,7 +67,8 @@ try {
   await page.getByRole("main", { name: "Page 2 of 3" }).waitFor();
   await button("Previous page").click();
   await button("Delete page").click();
-  assert.deepEqual(prompts, ["Delete this page?"]);
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0], /Page deletion is not secure redaction/);
 
   const paper = page.locator(".reader .page").first();
   await button("Add note").click();
@@ -99,9 +112,10 @@ try {
     );
   }
   assert.deepEqual(errors, []);
-  assert.deepEqual(prompts, ["Delete this page?"]);
+  assert.equal(prompts.length, 1);
   await page.close();
   const url = "http://localhost:5278/editor.html";
+  await testSafety(browser, url);
   await testReader(browser, url);
   await testOffline(browser, url);
   await testEditing(browser, url);

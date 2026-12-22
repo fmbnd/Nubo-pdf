@@ -120,8 +120,6 @@
   margin: auto;
 }
 nav .all-tools {
-  color: var(--brand);
-  background: var(--selected);
   font-weight: 580;
 }
 @media (max-width: 1080px) {

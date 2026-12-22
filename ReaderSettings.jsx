@@ -83,6 +83,8 @@ export default function ReaderSettings({
         </p>
       ) : data.unlocked ? (
         <p>Drafts are disabled for unlocked files.</p>
+      ) : data.readOnly ? (
+        <p>Drafts are disabled for read-only files.</p>
       ) : data.draft ? (
         <p className="saved">
           Saving edits locally. Delete the current draft to stop.

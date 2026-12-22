@@ -1,11 +1,11 @@
 # Nubo PDF review guide
 
-Nubo PDF is an open-source browser reader and editor for people who want to work on a file without sending it to a document service. The editor uses React, Vite, PDF.js, PDFium, pdf-lib and Tesseract.js. It loads application files from the hosting origin. Drafts are optional, local and unencrypted. Processing locally still requires trusting the delivered app, browser and device.
+Nubo PDF is an open-source browser reader and editor for people who want to work on a file without sending it to a document service. The editor uses React, Vite, PDF.js, PDFium, pdf-lib, LibPDF and Tesseract.js. It loads application files from the hosting origin. Drafts are optional, local and unencrypted. Processing locally still requires trusting the delivered app, browser and device.
 
 ## Pick a version
 
 - [Public 0.3 editor](https://nubo-pdf.boundlessllama6.chatgpt.site/editor.html) and [pinned release](https://github.com/fmbnd/Nubo-pdf/tree/v0.3.0) include the Phase 2 tools and experimental hybrid protection.
-- [Phase 3 source](https://github.com/fmbnd/Nubo-pdf/tree/phase-3) adds two protection choices and limited metadata cleanup. Use this branch for the following checks.
+- [Phase 3 source](https://github.com/fmbnd/Nubo-pdf/tree/phase-3) adds a password option, read-only handling for detected signatures, page cleanup and limited metadata cleanup. Use this branch for the following checks.
 
 Use only synthetic files, disposable keys and fresh test passwords. Keep private keys, passwords and personal documents out of chats, bug reports and commits.
 
@@ -32,9 +32,12 @@ Open <http://127.0.0.1:4173/editor.html>. Stop the server with Ctrl+C. On Linux,
 1. Open the built-in sample. Search for “daylight”, highlight a passage, undo, redo, export and reopen. Check [editing quality](editing-quality.md) and [large-file measurements](release-0.3.md).
 2. Wait for **Offline ready** in **Reader settings**, then disconnect from the network. Reload, import a synthetic PDF, edit and export. Inspect requests and browser storage. Identify which data is saved automatically, which requires opt-in and what remains after closing the tab.
 3. Try **Tools → Clear properties** on a synthetic unsigned PDF with author and title fields. Check document properties in another viewer, then undo the change. Inspect annotations, attachments and searchable text separately. This tool has a deliberately narrow scope.
-4. Under **Protect → Basic**, set a new password and download the PDF. Open it in another viewer. In Nubo, verify the wrong-password message, successful reading and search, disabled edits and drafts, and unchanged encrypted bytes after **Save copy**.
-5. Under **Protect → High**, follow the [protection guide](../PROTECTION.md) to generate test keys, check the public fingerprint, protect and reopen a sample. Verify that the explicit unencrypted export warning appears. Run the optional independent format checks below.
-6. Report the commit, operating system, browser, checks actually run, observed results, expected results and reproducible steps. Separate untested questions from observed failures. Do not treat compatibility tests as security certification.
+4. Under **Protect → Password**, set a new password and download the PDF. Open it in another viewer. In Nubo, verify the wrong-password message, successful reading and search, disabled edits and drafts, and unchanged encrypted bytes after **Save copy**.
+5. Under **Protect → Recipient key**, follow the [protection guide](../PROTECTION.md) to generate test keys, check the public fingerprint, protect and reopen a sample. Verify that the explicit unencrypted export warning appears. Run the optional independent format checks below.
+6. Use the synthetic form and outline in [the safety tests](../test-safety.mjs). Delete the second page, check the exported streams, verify that the first page retains its field and bookmark, then undo. Check that a bookmark pointing to the removed page stops deletion. Page removal is unsuitable for redaction.
+7. Open the synthetic signature fixture. Check the read-only label, disabled tools and drafts, keyboard shortcuts and byte equality after **Save copy**. This exercises detection only. It cannot establish the validity of any signature.
+8. Verify the production Content Security Policy in both HTML entry points and check response headers separately. Compare a local build with the hosted release only after recording their different versions. A host may inject scripts or cookies.
+9. Report the commit, operating system, browser, checks actually run, observed results, expected results and reproducible steps. Separate untested questions from observed failures. Do not treat compatibility tests as security certification.
 
 ## Optional independent format checks
 
@@ -47,6 +50,10 @@ python3 -m venv .venv
 ```
 
 The script uses disposable test credentials and the public sample. It compares page counts and extracted text with pypdf, then checks byte equality between the two age implementations in both directions. The reference run passed all three comparisons. None of these checks requires quantum hardware.
+
+## Evidence and limits
+
+The [safety tests](../test-safety.mjs) exercise the current password writer with a fixed clock and the platform randomness provider. They require a fresh call on each export, distinct files, and no output when the provider is missing or fails. The browser tests cover offline password export and reading with a non-ASCII test password. The independent checks below the browser checklist cover file compatibility. These results do not establish cryptographic security, certify the app or cover every reader, input or hosting environment.
 
 ## Remaining work
 

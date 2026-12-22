@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { PDFDocument, PDFName } from "pdf-lib";
-import { passwordIssue } from "./password-pdf.js";
+import { passwordIssue } from "./password-policy.js";
 
 export async function testPassword(browser, url) {
   assert.ok(passwordIssue("a".repeat(128)));
@@ -81,7 +81,7 @@ export async function testPassword(browser, url) {
     await page.getByText("Guide.pdf", { exact: true }).waitFor();
     console.log("Document properties, XMP, visible content and undo passed");
     await click("Protect");
-    await click("Basic");
+    assert.equal(await btn("Password").getAttribute("aria-pressed"), "true");
     const pwd = page.getByLabel("New PDF password");
     const repeat = page.getByLabel("Confirm PDF password");
     const pass = "Café-" + randomUUID();
@@ -92,8 +92,8 @@ export async function testPassword(browser, url) {
     await pwd.fill(pass);
     await click("Protect with password");
     await page.getByText("The passwords do not match.").waitFor();
-    await click("High");
-    await click("Basic");
+    await click("Recipient key");
+    await click("Password");
     assert.equal(await pwd.inputValue(), "");
     assert.ok(
       await page
