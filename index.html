@@ -46,7 +46,7 @@
     <main>
       <div class="shell hero">
         <div class="intro">
-          <div class="eyebrow">Nubo PDF · Version 0.3</div>
+          <div class="eyebrow">Nubo PDF · 0.4 development preview</div>
           <h1>Your documents.<br /><span>Your control.</span></h1>
           <p>
             Read, edit, and protect PDFs in your browser. Your files stay on
@@ -95,8 +95,8 @@
             <svg class="line" aria-hidden="true"><use href="#shield" /></svg>
             <h2>Protect sensitive files</h2>
             <p>
-              Create an encrypted copy for a recipient with a public key. File
-              protection is experimental.
+              Protect a copy with a PDF password or a hybrid public key. Verify
+              the downloaded copy before sharing.
             </p>
           </article>
         </div>
@@ -149,13 +149,13 @@
               site, with no third-party analytics.
             </p>
             <p>
-              For an extra layer of protection, export a separate
-              <b>.pdf.age</b> file with hybrid post-quantum encryption. This
-              experimental feature has not had an independent security audit.
+              Choose a standard password-protected PDF or a separate
+              <b>.pdf.age</b> file with hybrid post-quantum encryption. These
+              features have not had an independent security audit.
             </p>
             <a
               class="text-link"
-              href="https://github.com/fmbnd/Nubo-pdf/blob/main/PROTECTION.md"
+              href="https://github.com/fmbnd/Nubo-pdf/blob/phase-3/PROTECTION.md"
               >Read the protection guide
               <svg class="line" aria-hidden="true"><use href="#external" /></svg
             ></a>
@@ -171,7 +171,7 @@
               Yes. Nubo PDF is an open-source web prototype under the ISC
               license. You can
               <a
-                href="https://github.com/fmbnd/Nubo-pdf#run-locally"
+                href="https://github.com/fmbnd/Nubo-pdf/tree/phase-3#run-locally"
                 >run it locally</a
               >
               or use it in a current desktop browser.
@@ -216,10 +216,11 @@
           <details>
             <summary>How do I open an encrypted copy?</summary>
             <p>
-              Choose <b>Protect → Unlock</b> over HTTPS or on localhost. Select
-              the .age file and matching encrypted private key, then enter the
-              key passphrase. Keep a backup. Nubo cannot recover missing keys or
-              forgotten passphrases.
+              Open a password-protected PDF with <b>Open PDF</b> to read and
+              search it. For a .pdf.age file, choose
+              <b>Protect → High → Unlock</b>
+              and supply the matching encrypted private key and passphrase. Keep
+              a backup. Nubo cannot recover lost passwords or keys.
             </p>
           </details>
         </div>

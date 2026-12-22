@@ -40,6 +40,7 @@ import Toolbox from "./Toolbox";
 import Thumbnail from "./Thumbnail";
 import { nextHistory } from "./history";
 import ProtectionDialog from "./ProtectionDialog";
+import PasswordDialog from "./PasswordDialog";
 import { download } from "./download";
 import "./brand.css";
 import "./style.css";
@@ -171,6 +172,7 @@ function App() {
     findField.current?.select();
   }
   function choose(next) {
+    if (data?.readOnly) return;
     if (next === "Highlight" && highlight()) return;
     if (next === "Add note") closeSearch();
     tool(next);
@@ -185,14 +187,16 @@ function App() {
     filename,
     unlocked = false,
     saved = null,
+    password,
   ) {
-    const nextDoc = await openDocument(bytes);
+    const nextDoc = await openDocument(bytes, password);
     setData({
       doc: nextDoc,
       name: filename,
       list: [bytes],
       i: 0,
       unlocked,
+      readOnly: password !== undefined,
       start: Math.min(saved?.page || 1, nextDoc.numPages),
       original: new WeakSet(saved ? [] : [bytes]),
       draft: saved,
@@ -209,9 +213,15 @@ function App() {
     if (!f) return;
     if (/\.age$/i.test(f.name)) setProtection({ file: f });
     else if (canReplace())
-      run(async () =>
-        replaceDocument(new Uint8Array(await f.arrayBuffer()), f.name),
-      );
+      run(async () => {
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        try {
+          await replaceDocument(bytes, f.name);
+        } catch (e) {
+          if (e.name !== "PasswordException") throw e;
+          setProtection({ passwordFile: { bytes, name: f.name } });
+        }
+      });
   }
 
   async function persist(next, number) {
@@ -281,6 +291,7 @@ function App() {
     tool("Read");
   }
   function change(fn, preservePosition) {
+    if (data.readOnly) return;
     run(async () => {
       const pdf = await PDFDocument.load(list[i]);
       await fn(pdf);
@@ -388,6 +399,10 @@ function App() {
     });
   }
   function save() {
+    if (data.readOnly) {
+      download(list[i], "Protected.pdf", "application/pdf");
+      return;
+    }
     if (
       data.unlocked &&
       !confirm("Export an unencrypted PDF? Anyone with this copy can read it.")
@@ -513,19 +528,30 @@ function App() {
           Open PDF
         </button>
         <button
-          className={data.unlocked ? "primary" : "protect-action"}
+          disabled={data.readOnly}
+          className={
+            data.unlocked && !data.readOnly ? "primary" : "protect-action"
+          }
           onClick={() => setProtection({})}
         >
           <LockKeyhole />
           Protect
         </button>
         <button
-          className={data.unlocked ? "export unlocked" : "export primary"}
+          className={
+            data.unlocked && !data.readOnly
+              ? "export unlocked"
+              : "export primary"
+          }
           onClick={save}
           title="Download a copy (Ctrl S)"
         >
           <Download />
-          {data.unlocked ? "Export unencrypted PDF" : "Export PDF"}
+          {data.readOnly
+            ? "Save copy"
+            : data.unlocked
+              ? "Export unencrypted PDF"
+              : "Export PDF"}
         </button>
         <div className="preferences">
           <button
@@ -582,56 +608,65 @@ function App() {
           </button>
         </div>
         <div className="toolbar-center">
-          {tools.map(([m, Icon]) => (
-            <button
-              key={m}
-              title={m + " (" + (m === "Add note" ? "N" : m[0]) + ")"}
-              aria-pressed={mode === m}
-              onMouseDown={(e) => {
-                if (m === "Highlight") e.preventDefault();
-              }}
-              onClick={() => choose(m)}
-            >
-              <Icon />
-              {m}
-            </button>
-          ))}
-          <button
-            className="all-tools"
-            aria-haspopup="dialog"
-            onClick={() => {
-              closeSearch();
-              tool("Read");
-              setToolbox(true);
-            }}
-          >
-            <LayoutGrid />
-            Tools
-          </button>
-          <hr />
-          <button
-            title="Rotate page clockwise"
-            aria-label="Rotate page clockwise"
-            onClick={() =>
-              change((pdf) => {
-                const p = pdf.getPage(page - 1);
-                p.setRotation(degrees((p.getRotation().angle + 90) % 360));
-              }, false)
-            }
-          >
-            <RotateCw />
-          </button>
-          <button
-            title="Delete page"
-            aria-label="Delete page"
-            disabled={doc.numPages === 1}
-            onClick={() =>
-              confirm("Delete this page?") &&
-              change((pdf) => pdf.removePage(page - 1), false)
-            }
-          >
-            <Trash2 />
-          </button>
+          {data.readOnly ? (
+            <span className="read-only">
+              <LockKeyhole />
+              Password protected · Read only
+            </span>
+          ) : (
+            <>
+              {tools.map(([m, Icon]) => (
+                <button
+                  key={m}
+                  title={m + " (" + (m === "Add note" ? "N" : m[0]) + ")"}
+                  aria-pressed={mode === m}
+                  onMouseDown={(e) => {
+                    if (m === "Highlight") e.preventDefault();
+                  }}
+                  onClick={() => choose(m)}
+                >
+                  <Icon />
+                  {m}
+                </button>
+              ))}
+              <button
+                className="all-tools"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  closeSearch();
+                  tool("Read");
+                  setToolbox(true);
+                }}
+              >
+                <LayoutGrid />
+                Tools
+              </button>
+              <hr />
+              <button
+                title="Rotate page clockwise"
+                aria-label="Rotate page clockwise"
+                onClick={() =>
+                  change((pdf) => {
+                    const p = pdf.getPage(page - 1);
+                    p.setRotation(degrees((p.getRotation().angle + 90) % 360));
+                  }, false)
+                }
+              >
+                <RotateCw />
+              </button>
+              <button
+                title="Delete page"
+                aria-label="Delete page"
+                disabled={doc.numPages === 1}
+                onClick={() =>
+                  confirm("Delete this page?") &&
+                  change((pdf) => pdf.removePage(page - 1), false)
+                }
+              >
+                <Trash2 />
+              </button>
+            </>
+          )}
         </div>
         <div className="toolbar-end">
           <button
@@ -884,16 +919,27 @@ function App() {
           onRestore={restore}
         />
       )}
-      {protection && (
-        <ProtectionDialog
-          pdf={list[i]}
-          initialFile={protection.file}
+      {protection?.passwordFile ? (
+        <PasswordDialog
           onClose={() => setProtection(null)}
-          onUnlock={async (bytes) => {
-            if (canReplace())
-              await replaceDocument(bytes, "Unlocked.pdf", true);
+          onOpen={async (password) => {
+            const { bytes, name } = protection.passwordFile;
+            await replaceDocument(bytes, name, true, null, password);
+            setProtection(null);
           }}
         />
+      ) : (
+        protection && (
+          <ProtectionDialog
+            pdf={list[i]}
+            initialFile={protection.file}
+            onClose={() => setProtection(null)}
+            onUnlock={async (bytes) => {
+              if (canReplace())
+                await replaceDocument(bytes, "Unlocked.pdf", true);
+            }}
+          />
+        )
       )}
     </fieldset>
   );

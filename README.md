@@ -6,14 +6,14 @@
 
 Read, annotate, and export PDFs in your browser. Nubo PDF processes your documents on your device. You can use it without an account or uploading your files.
 
-**Version 0.3** brings eight editing tools to the open-source web app. Use **Tools** to edit an existing passage or image, fill a form, place a signature or picture, organize pages, recognize text or compress a copy. Read the [release notes and performance results](docs/release-0.3.md). Nubo uses the [ISC license](LICENSE). Native desktop installers are not available yet.
+**This branch is the 0.4 development preview.** The [public 0.3 web app](https://github.com/fmbnd/Nubo-pdf/tree/v0.3.0) is a separate release. This preview adds PDF passwords, a protection level selector and limited metadata cleanup. See the [review guide](docs/phase-3-review.md) for reproducible local checks and optional format interoperability tests. Use **Tools** to edit an existing passage or image, fill a form, place a signature or picture, organize pages, recognize text or compress a copy. Read the [release notes and performance results](docs/release-0.3.md). Nubo uses the [ISC license](LICENSE). Native desktop installers are not available yet.
 
 ## Run locally
 
 Install [Node.js 24](https://nodejs.org/) and [Git](https://git-scm.com/downloads), then run the following commands in a terminal.
 
 ```sh
-git clone --branch v0.3.0 https://github.com/fmbnd/Nubo-pdf.git
+git clone --branch phase-3 https://github.com/fmbnd/Nubo-pdf.git
 cd Nubo-pdf
 npm ci
 npm run dev
@@ -35,11 +35,11 @@ The editor opens [Form and Light](public/Guide.pdf), a three-page sample PDF. Ch
 
 Use **Dark mode** to dim the interface while preserving the page colors. The theme and scrolling preferences are remembered in this browser when local storage is available. Find all keyboard shortcuts in **Reader settings**. Use Command instead of Ctrl on macOS.
 
-## Phase 2 editing tools
+## Editing and privacy tools
 
 Open **Tools** in the editor. Start with the sample or a disposable, unsigned copy. Changes go into the current document history. Use **Undo** to reverse an edit and **Export PDF** to save a separate copy. Inspect the result in a second viewer before sharing.
 
-![The development preview showing the eight tools in the PDF editor](docs/editor-tools.png)
+![The development preview showing the Phase 2 tools in the PDF editor](docs/editor-tools.png)
 
 | Tool | Try it | Limits |
 | --- | --- | --- |
@@ -50,6 +50,7 @@ Open **Tools** in the editor. Start with the sample or a disposable, unsigned co
 | Edit image | Select a picture by number, preview its location, then move it or select a replacement and choose **Apply image edit**. | Edits one occurrence at a time. Positive offsets move right and down in points. Replacements fit inside the frame without stretching. Groups, clipping paths and tagged images may be unavailable. Existing OCR text stays in place. |
 | Organize pages | Move the current page, append a PDF or keep a range such as `1, 3-5`. | Extraction can discard bookmarks and metadata. Nubo rejects interactive forms as sources for append and extraction. |
 | Recognize text | Choose Portuguese or English. Recognize one page or scan the document, then review each transcript. | Download plain text per page or make the scans searchable. A document scan skips pages that already contain text. |
+| Clear properties | Remove the document information dictionary and catalog XMP after editing. | Does not remove attachments, OCR text, comments or all identifying data. Never use it for redaction. |
 | Compress PDF | Check for savings and accept the smaller copy. | Repackages PDF objects. Image quality stays the same and scan sizes may barely change. |
 
 The editor uses [PDFium](https://www.embedpdf.com/docs/pdfium/introduction) for text and image changes, [pdf-lib](https://pdf-lib.js.org/) for document editing and [Tesseract.js](https://github.com/naptha/tesseract.js) for optical character recognition (OCR). The build includes the OCR engine and [English and Portuguese language data](https://github.com/naptha/tessdata) for offline use. See [third-party notices](public/licenses/).
@@ -74,7 +75,10 @@ The undo history stays in memory and keeps up to 16 versions. A 48 MiB budget ev
 
 ## Protect a copy (experimental)
 
-**Export PDF** downloads a regular, unencrypted PDF. For an encrypted copy, choose **Protect** over HTTPS or on localhost. Nubo uses the open [age format](https://age-encryption.org/) with hybrid post-quantum encryption (ML-KEM-768 and X25519).
+Use **Protect** over HTTPS or on localhost. The original and earlier copies are untouched. **Export PDF** downloads unencrypted content from an editable document.
+
+- **Basic** creates a standard password-protected PDF with AES-256. Choose a long, unique password, confirm it, then select **Protect with password** and **Download protected PDF**. Open the file with **Open PDF**. Nubo supports reading, searching and saving the encrypted copy unchanged. Editing and drafts stay disabled.
+- **High** creates a separate `.pdf.age` container with a recipient key and hybrid post-quantum encryption (ML-KEM-768 and X25519). The [age format](https://age-encryption.org/) requires a compatible tool. Use the steps below.
 
 1. For personal use, select **Create keys**. Use a unique, randomly generated passphrase. Download both keys and keep the encrypted private key separate from your passphrase. When sending to someone else, ask for their public key instead.
 2. Under **Encrypt**, select the recipient’s public key file. Compare the full fingerprint with them through a trusted channel. Select **Encrypt copy**, then **Download encrypted copy**.
@@ -84,7 +88,7 @@ The undo history stays in memory and keeps up to 16 versions. A 48 MiB budget ev
 
 ## Current limitations
 
-- Use unsigned PDFs without passwords. Large scans can exceed available memory, especially on phones. Editing a signed file can invalidate its digital signatures.
+- Use unsigned PDFs without passwords for editing. Password-protected PDFs open for reading only. Large scans can exceed available memory, especially on phones. Editing a signed file can invalidate its digital signatures.
 - Notes add text to the page. The original text stays in place.
 - Selection and search require a usable text layer. **Recognize text** can add a layer to scans. A mixed page with existing text is skipped to avoid duplicates. Text order and alignment depend on the PDF. Notes currently use a Latin font.
 - Highlights and notes are embedded in page content. They cannot be edited as standalone comments after export.

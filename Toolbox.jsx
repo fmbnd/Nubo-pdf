@@ -12,6 +12,7 @@ import {
   ScanText,
   Archive,
   PanelsTopLeft,
+  FileMinus,
 } from "lucide-react";
 import {
   listFields,
@@ -24,6 +25,7 @@ import {
 import "./toolbox.css";
 import ObjectEditor from "./ObjectEditor";
 import ScanEditor from "./ScanEditor";
+import { clearProperties } from "./metadata";
 
 const tools = {
   text: [TextCursorInput, "Edit text", "Replace a line on this page"],
@@ -33,6 +35,11 @@ const tools = {
   existing: [FileImage, "Edit image", "Move or replace an existing image"],
   pages: [Layers, "Organize pages", "Move, merge or extract pages"],
   ocr: [ScanText, "Recognize text", "Read a scan with local OCR"],
+  metadata: [
+    FileMinus,
+    "Clear properties",
+    "Remove document info and catalog XMP",
+  ],
   compress: [Archive, "Compress PDF", "Optimize document structure"],
 };
 function SignaturePad({ onDraw }) {
@@ -389,6 +396,29 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
             setError,
           }}
         />
+      )}
+      {kind === "metadata" && (
+        <>
+          <p>
+            Remove the document information dictionary, including author, title
+            and dates, and the main XMP metadata stream. Do this after editing
+            and before protecting a copy.
+          </p>
+          <p className="caution">
+            This cannot redact content. Attachments, OCR text, comments, image
+            metadata, earlier copies and other hidden data may still identify
+            you.
+          </p>
+          <button
+            className="primary"
+            disabled={pending}
+            onClick={() =>
+              run(async () => commit(await clearProperties(bytes)))
+            }
+          >
+            Clear document properties
+          </button>
+        </>
       )}
       {kind === "compress" && (
         <>

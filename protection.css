@@ -87,7 +87,10 @@
   width: 100%;
   margin-top: 5px;
   padding: 10px;
-  border-color: var(--slate-7);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--slate-7);
+  border-radius: 7px;
   font-weight: normal;
   cursor: text;
 }
@@ -166,4 +169,55 @@
   .protect-switch button {
     font-size: 13px;
   }
+}
+.protect .levels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 14px 0;
+}
+.protect .levels button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  position: relative;
+  transition: none;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+}
+.protect .levels button[aria-pressed="true"] {
+  color: var(--brand);
+  border-color: var(--brand);
+  background: var(--selected);
+}
+.protect .levels strong {
+  font-size: 15px;
+  font-weight: 660;
+}
+.protect .levels small {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.read-only {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--secondary);
+}
+.protect .levels button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  top: 15px;
+  right: 12px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand);
 }

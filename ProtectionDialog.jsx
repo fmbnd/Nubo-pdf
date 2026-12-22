@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect } from "react";
 import { LockKeyhole, Download, X, ShieldCheck } from "lucide-react";
 import { download } from "./download";
+import { BasicProtection } from "./PasswordDialog";
 import "./protection.css";
 
 const tabs = { encrypt: "Encrypt", unlock: "Unlock", create: "Create keys" };
@@ -41,6 +42,7 @@ export default function ProtectionDialog({
 }) {
   const dialog = useRef(null);
   const worker = useRef(null);
+  const [level, setLevel] = useState("high");
   const [action, setAction] = useState(initialFile ? "unlock" : "encrypt");
   const [file, setFile] = useState(initialFile);
   const [recipient, setRecipient] = useState(null);
@@ -182,13 +184,41 @@ export default function ProtectionDialog({
           <X />
         </button>
       </div>
-      <p className="protection-sub">
-        Experimental · Hybrid ML-KEM-768 + X25519
-      </p>
+      {!initialFile && (
+        <div className="levels" role="group" aria-label="Protection level">
+          {[
+            ["basic", "Basic", "PDF password"],
+            ["high", "High", "Hybrid keys"],
+          ].map(([id, name, detail]) => (
+            <button
+              type="button"
+              key={id}
+              aria-label={name}
+              disabled={busy}
+              aria-pressed={level === id}
+              onClick={() => {
+                if (level !== id) {
+                  switchTab("encrypt");
+                  setLevel(id);
+                }
+              }}
+            >
+              <strong>{name}</strong>
+              <small>{detail}</small>
+            </button>
+          ))}
+        </div>
+      )}
       {!secure ? (
         <p role="alert">Protection requires HTTPS or localhost.</p>
+      ) : level === "basic" ? (
+        <BasicProtection {...{ pdf, busy, setBusy }} />
       ) : (
         <>
+          <p className="protection-sub">
+            Experimental · Hybrid post-quantum protection with ML-KEM-768 and
+            X25519. Requires a key pair.
+          </p>
           <div
             className="protect-switch"
             role="group"

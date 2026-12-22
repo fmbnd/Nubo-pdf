@@ -1,3 +1,4 @@
+import { testPassword } from "./test-password.mjs";
 import { testEditing } from "./test-editing.mjs";
 import { testProtection } from "./test-protection.mjs";
 import assert from "node:assert/strict";
@@ -104,6 +105,7 @@ try {
   await testReader(browser, url);
   await testOffline(browser, url);
   await testEditing(browser, url);
+  await testPassword(browser, url);
   await testProtection(browser, url);
   console.log("Document protection passed");
 } finally {

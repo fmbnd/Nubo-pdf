@@ -18,9 +18,10 @@ import "pdfjs-dist/web/pdf_viewer.css";
 
 GlobalWorkerOptions.workerSrc = worker;
 
-export async function openDocument(bytes) {
+export async function openDocument(bytes, password) {
   const task = getDocument({
     data: bytes.slice(),
+    password,
     isEvalSupported: false,
     // Avoid eager PDFViewer page initialization on larger local files.
     disableAutoFetch: bytes.byteLength > 4 * 1024 * 1024,

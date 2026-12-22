@@ -6,3 +6,6 @@ __pycache__/
 # Keep local protected documents and keys out of the repository.
 *.age
 Nubo-public-*.txt
+
+# Optional interoperability test environment
+.venv/
