@@ -9,13 +9,13 @@ The [README](README.md) lists what works today. The proposals below include both
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 · 0.2 | Select and copy text, find passages, highlight selected ranges, scroll continuously, switch themes, use keyboard shortcuts, recover opted-in drafts and reopen the reader offline | Implemented in the web prototype. See the [usage and limits](README.md). |
-| 2 · 0.3 | Original text and image editing, forms, handwritten signatures, page assembly, compression and OCR | In progress in the [0.3 development preview](README.md#phase-2-editing-tools). |
+| 2 · 0.3 | Original text and image editing, forms, handwritten signatures, page assembly, compression and OCR | Released in the [0.3 web app](docs/release-0.3.md). |
 | 3 · 0.4 | Secure redaction, metadata cleanup, signature verification, key management and an independent security review | Planned |
 | 4 · 1.0 | Desktop distribution, verified updates, localization and launch. Investigate [blockchain concepts, post-quantum signatures and a separate cryptocurrency feasibility study](docs/phase-4-security.md). | Planned. Security research is exploratory. |
 
-## Phase 2 release criteria
+## Phase 2 validation and follow-up
 
-The 0.3 preview is separate from the [public alpha](https://nubo-pdf.boundlessllama6.chatgpt.site). Before promoting it, test the following with synthetic or openly licensed files.
+The [0.3 release notes](docs/release-0.3.md) report the tested scope. Continue checking the following with synthetic or openly licensed files as the collection grows.
 
 - Compare replacements in PDF.js and another viewer. Check accents, embedded fonts, rotated pages, unchanged neighboring text and rejected edits. Verify that moving or replacing a repeated image changes only the selected occurrence. See the [editing checks](docs/editing-quality.md).
 - Review filled forms in a second reader. Confirm that unsupported forms retain their data. Compare the preview and export for signatures at multiple zoom levels and page rotations.

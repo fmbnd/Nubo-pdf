@@ -2,18 +2,18 @@
 
 # Nubo PDF
 
-[Try the public 0.2 alpha](https://nubo-pdf.boundlessllama6.chatgpt.site) · [Open the editor](https://nubo-pdf.boundlessllama6.chatgpt.site/editor.html) · [Report a problem](https://github.com/fmbnd/Nubo-pdf/issues/new)
+[Try Nubo PDF 0.3](https://nubo-pdf.boundlessllama6.chatgpt.site) · [Open the editor](https://nubo-pdf.boundlessllama6.chatgpt.site/editor.html) · [Report a problem](https://github.com/fmbnd/Nubo-pdf/issues/new)
 
 Read, annotate, and export PDFs in your browser. Nubo PDF processes your documents on your device. You can use it without an account or uploading your files.
 
-**This branch is the 0.3 development preview.** The public site runs [0.2 alpha](https://github.com/fmbnd/Nubo-pdf/tree/v0.2.0-alpha). To try the new **Tools** menu, run this branch locally. The project is an open-source web app under the [ISC license](LICENSE). Native desktop installers are not available yet.
+**Version 0.3** brings eight editing tools to the open-source web app. Use **Tools** to edit an existing passage or image, fill a form, place a signature or picture, organize pages, recognize text or compress a copy. Read the [release notes and performance results](docs/release-0.3.md). Nubo uses the [ISC license](LICENSE). Native desktop installers are not available yet.
 
 ## Run locally
 
 Install [Node.js 24](https://nodejs.org/) and [Git](https://git-scm.com/downloads), then run the following commands in a terminal.
 
 ```sh
-git clone --branch phase-2 https://github.com/fmbnd/Nubo-pdf.git
+git clone --branch v0.3.0 https://github.com/fmbnd/Nubo-pdf.git
 cd Nubo-pdf
 npm ci
 npm run dev
@@ -68,7 +68,7 @@ See [editing checks and remaining review work](docs/editing-quality.md) for repr
 
 **Drafts are off by default for each document.** Choose **Reader settings → Enable drafts for this PDF** to save a full, unencrypted copy in this browser’s IndexedDB. Nubo saves the latest version and page after each completed edit. **Draft saved** confirms the local write. Open **Reader settings → Restore** after a reload. Use the trash icon to delete a draft and stop saving it. Anyone with access to this browser profile may be able to read these copies.
 
-The undo history stays in memory and covers up to 16 versions. Recovering a draft starts a new history. Nubo warns when a draft write fails or another tab changed the draft. Export a separate copy in that case. Browser storage can be cleared or evicted. Drafts are disabled for documents unlocked in Nubo. Closing the tab without a draft or an export can lose edits.
+The undo history stays in memory and keeps up to 16 versions. A 48 MiB budget evicts older snapshots first. The current and previous versions can exceed that budget so one undo remains available. Recovering a draft starts a new history. Nubo warns when a draft write fails or another tab changed the draft. Export a separate copy in that case. Browser storage can be cleared or evicted. Drafts are disabled for documents unlocked in Nubo. Closing the tab without a draft or an export can lose edits.
 
 **Offline use** works in a production build over HTTPS or localhost. Open the editor online once and wait for **Offline ready** in **Reader settings**. Reopen the same editor address in the same browser profile. The service worker caches only the published app files and the example PDF. Personal documents are excluded from this cache. After an update, close all tabs for this site and reopen the editor to load the new version.
 
@@ -84,7 +84,7 @@ The undo history stays in memory and covers up to 16 versions. Recovering a draf
 
 ## Current limitations
 
-- Use small, unsigned PDFs without passwords. Editing a signed file can invalidate its digital signatures.
+- Use unsigned PDFs without passwords. Large scans can exceed available memory, especially on phones. Editing a signed file can invalidate its digital signatures.
 - Notes add text to the page. The original text stays in place.
 - Selection and search require a usable text layer. **Recognize text** can add a layer to scans. A mixed page with existing text is skipped to avoid duplicates. Text order and alignment depend on the PDF. Notes currently use a Latin font.
 - Highlights and notes are embedded in page content. They cannot be edited as standalone comments after export.
@@ -108,6 +108,7 @@ After installing dependencies, run the browser test.
 ```sh
 npx playwright install chromium
 npm test
+npm run test:large
 ```
 
 The suite builds the production site and opens the editor from the home page, checks the thumbnail and zoom controls, navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. It also exercises search, selection, keyboard shortcuts, dark mode, draft restoration and offline export. The [editing tests](test-editing.mjs) use an offline browser to check replacement and overflow handling, page order, exported form values, signatures, images, compression and two OCR languages, repeated image resources, rotated scans, search after reloading an export and duplicate layer prevention. The protection tests check that a protected copy reopens byte for byte. They also cover an incorrect passphrase, a mismatched key, a modified file and rejection of classic-only public keys. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.

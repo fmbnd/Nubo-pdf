@@ -63,6 +63,10 @@ export default function ReaderSettings({
         Continuous scrolling
       </label>
       <p className="offline-state">{offline}</p>
+      <p>
+        Undo keeps up to 16 versions. Large files may have fewer undo steps.
+        Export important changes as you work.
+      </p>
       <h3>
         <HardDrive />
         Local drafts

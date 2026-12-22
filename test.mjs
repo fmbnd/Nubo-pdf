@@ -7,6 +7,12 @@ import { PDFDocument } from "pdf-lib";
 import { preview } from "vite";
 import { testReader, testOffline } from "./test-reader.mjs";
 
+import { nextHistory } from "./history.js";
+const unit = { byteLength: 1 };
+const big = { byteLength: 32 * 1024 * 1024 };
+assert.equal(nextHistory(Array(16).fill(unit), 15, unit).length, 16);
+assert.deepEqual(nextHistory([big, big], 1, big), [big, big]);
+assert.deepEqual(nextHistory([unit, big], 0, unit), [unit, unit]);
 const server = await preview({ preview: { port: 5278, strictPort: true } });
 let browser;
 try {

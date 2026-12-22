@@ -289,7 +289,8 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
         <>
           <p>
             Page {page} of {doc.numPages} · Changes apply to the working copy.
-            Use Undo to reverse them.
+            Use Undo to reverse them. Check links, bookmarks and page labels
+            after reorganizing pages.
           </p>
           <label>
             Action
@@ -478,8 +479,8 @@ export default function Toolbox({ onClose, ...props }) {
       ) : (
         <>
           <p className="intro-tools">
-            Development preview · Use unsigned copies. Editing a signed PDF can
-            invalidate its digital signatures.
+            Use unsigned copies. Editing a signed PDF can invalidate its digital
+            signatures.
           </p>
           <div className="tool-list">
             {Object.entries(tools).map(([id, [Symbol, label, description]]) => (

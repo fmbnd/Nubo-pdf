@@ -19,7 +19,12 @@ import "pdfjs-dist/web/pdf_viewer.css";
 GlobalWorkerOptions.workerSrc = worker;
 
 export async function openDocument(bytes) {
-  const task = getDocument({ data: bytes.slice(), isEvalSupported: false });
+  const task = getDocument({
+    data: bytes.slice(),
+    isEvalSupported: false,
+    // Avoid eager PDFViewer page initialization on larger local files.
+    disableAutoFetch: bytes.byteLength > 4 * 1024 * 1024,
+  });
   try {
     return await task.promise;
   } catch (error) {

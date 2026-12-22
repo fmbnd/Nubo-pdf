@@ -1,6 +1,6 @@
 {
   "name": "nubo-pdf",
-  "version": "0.3.0-dev.1",
+  "version": "0.3.0",
   "description": "Read, annotate, and export PDFs in your browser without uploading your files.",
   "keywords": [],
   "author": "",
@@ -26,6 +26,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "npm run build && node test.mjs"
+    "test": "npm run build && node test.mjs",
+    "test:large": "npm run build && node test-large.mjs"
   }
 }

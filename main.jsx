@@ -38,6 +38,7 @@ import { readDraft, saveDraft, deleteDraft } from "./drafts";
 import ReaderSettings from "./ReaderSettings";
 import Toolbox from "./Toolbox";
 import Thumbnail from "./Thumbnail";
+import { nextHistory } from "./history";
 import ProtectionDialog from "./ProtectionDialog";
 import { download } from "./download";
 import "./brand.css";
@@ -103,7 +104,8 @@ function App() {
   const offline = useOffline();
   const { doc, name, list, i, draft } = data || {};
   const { page, go, scale, container } = reader;
-  const dirty = !!doc && list[i] !== data.original && list[i] !== downloaded;
+  const dirty =
+    !!doc && !data.original.has(list[i]) && !downloaded?.has(list[i]);
   const unsaved = dirty && !draft;
 
   useEffect(() => {
@@ -119,7 +121,7 @@ function App() {
           doc,
           name: "Guide.pdf",
           list: [bytes],
-          original: bytes,
+          original: new WeakSet([bytes]),
           i: 0,
           start: 1,
         });
@@ -192,7 +194,7 @@ function App() {
       i: 0,
       unlocked,
       start: Math.min(saved?.page || 1, nextDoc.numPages),
-      original: saved ? null : bytes,
+      original: new WeakSet(saved ? [] : [bytes]),
       draft: saved,
     });
     setWarning("");
@@ -273,7 +275,7 @@ function App() {
     setData(draft ? await persist(next, next.start) : next);
   }
   async function applyBytes(bytes, start = page, preservePosition = true) {
-    const history = [...list.slice(0, i + 1), bytes].slice(-16);
+    const history = nextHistory(list, i, bytes);
     await show(history, history.length - 1, preservePosition, start);
     setToolbox(false);
     tool("Read");
@@ -283,7 +285,7 @@ function App() {
       const pdf = await PDFDocument.load(list[i]);
       await fn(pdf);
       const bytes = await pdf.save();
-      const history = [...list.slice(0, i + 1), bytes].slice(-16);
+      const history = nextHistory(list, i, bytes);
       await show(history, history.length - 1, preservePosition);
     });
   }
@@ -396,7 +398,7 @@ function App() {
       name.replace(/\.pdf$/i, "") + "-edited.pdf",
       "application/pdf",
     );
-    setDownloaded(list[i]);
+    setDownloaded(new WeakSet([list[i]]));
   }
   function adjustZoom(delta) {
     setZoom(Math.max(0.25, Math.min(3, scale + delta)));
@@ -815,7 +817,7 @@ function App() {
               <CircleAlert />
               Unexported edits
             </>
-          ) : downloaded === list[i] ? (
+          ) : downloaded?.has(list[i]) ? (
             <>
               <Download />
               Export requested

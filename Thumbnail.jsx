@@ -5,23 +5,39 @@ export default function Thumbnail({ doc, number, active, onClick }) {
   useEffect(() => {
     let cancelled = false,
       task;
-    doc
-      .getPage(number)
-      .then((p) => {
-        if (cancelled) return;
-        const canvas = ref.current;
-        const viewport = p.getViewport({
-          scale: 224 / p.getViewport({ scale: 1 }).width,
-        });
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        task = p.render({ canvasContext: canvas.getContext("2d"), viewport });
-        return task.promise;
-      })
-      .catch(() => {
-        if (!cancelled) ref.current.hidden = true;
-      });
+    const canvas = ref.current;
+    canvas.hidden = false;
+    canvas.width = 112;
+    canvas.height = 146;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (cancelled || !entry.isIntersecting) return;
+        observer.disconnect();
+        doc
+          .getPage(number)
+          .then((p) => {
+            if (cancelled) return;
+            const { width, height } = p.getViewport({ scale: 1 });
+            const viewport = p.getViewport({
+              scale: Math.min(224 / width, 448 / height),
+            });
+            canvas.width = Math.max(1, Math.ceil(viewport.width));
+            canvas.height = Math.max(1, Math.ceil(viewport.height));
+            task = p.render({
+              canvasContext: canvas.getContext("2d"),
+              viewport,
+            });
+            return task.promise;
+          })
+          .catch(() => {
+            if (!cancelled) ref.current.hidden = true;
+          });
+      },
+      { root: canvas.closest("aside"), rootMargin: "180px 0px" },
+    );
+    observer.observe(canvas);
     return () => {
+      observer.disconnect();
       cancelled = true;
       task?.cancel();
     };
