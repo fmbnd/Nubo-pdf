@@ -1,3 +1,4 @@
+import { testEditing } from "./test-editing.mjs";
 import { firefox, webkit } from "@playwright/test";
 import { preview } from "vite";
 import { testSafety } from "./test-safety.mjs";
@@ -18,6 +19,7 @@ try {
     const url = "http://localhost:" + port + "/editor.html";
     try {
       console.log(engine.name(), browser.version());
+      await testEditing(browser, url);
       await testSafety(browser, url);
       await testPassword(browser, url);
       await testProtection(browser, url);

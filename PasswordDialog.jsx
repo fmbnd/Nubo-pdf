@@ -5,6 +5,7 @@ import { passwordIssue, pdfPassword } from "./password-policy";
 import { download } from "./download";
 
 export function PasswordProtection({ pdf, busy, setBusy }) {
+  const [willNormalize, setWillNormalize] = useState(false);
   const [ready, setReady] = useState(null);
   const [error, setError] = useState("");
   const worker = useRef(null);
@@ -84,9 +85,23 @@ export function PasswordProtection({ pdf, busy, setBusy }) {
               disabled={busy}
               required
               autoComplete="new-password"
+              onInput={(e) => {
+                const text = e.currentTarget.value;
+                setWillNormalize(text !== pdfPassword(text));
+              }}
+              aria-describedby={
+                willNormalize ? "password-normalization" : undefined
+              }
               placeholder="At least 12 characters"
             />
           </label>
+          {willNormalize && (
+            <p role="status" className="caution" id="password-normalization">
+              This password changes when normalized (NFKC). Other readers may
+              require the normalized spelling. To avoid surprises, use
+              precomposed accents and standard letters and digits.
+            </p>
+          )}
           <label>
             Confirm PDF password
             <input
@@ -98,8 +113,8 @@ export function PasswordProtection({ pdf, busy, setBusy }) {
             />
           </label>
           <p className="caution">
-            Nubo cannot recover your password. Your original file and any local
-            drafts stay unchanged.
+            Nubo cannot recover your password. Only the new copy is protected.
+            Your original file stays unchanged.
           </p>
           <button type="submit" disabled={busy} className="primary">
             {busy ? "Protecting on this device…" : "Protect with password"}

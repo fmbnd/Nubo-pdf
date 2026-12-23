@@ -38,6 +38,7 @@ export default function ProtectionDialog({
   pdf,
   initialFile,
   onUnlock,
+  onDeleteDraft,
   onClose,
 }) {
   const dialog = useRef(null);
@@ -51,6 +52,7 @@ export default function ProtectionDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(null);
+  const [draftMessage, setDraftMessage] = useState("");
   const [opening, setOpening] = useState(false);
   const secure = window.isSecureContext && !!crypto.subtle;
 
@@ -446,6 +448,34 @@ export default function ProtectionDialog({
             {busy && <p role="status">Working on this device…</p>}
             {error && <p role="alert">{error}</p>}
           </form>
+        </>
+      )}
+      {!initialFile && (method === "password" || action === "encrypt") && (
+        <>
+          {onDeleteDraft && (
+            <div className="caution">
+              <p>
+                The current draft stays unencrypted in this browser. Check your
+                saved copy before deleting the draft.
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  const result = await onDeleteDraft();
+                  if (result !== undefined)
+                    setDraftMessage(
+                      result
+                        ? "Draft deleted. Automatic saving is off."
+                        : "Draft deletion failed. Check Reader settings.",
+                    );
+                }}
+              >
+                Delete local draft
+              </button>
+            </div>
+          )}
+          {draftMessage && <p role="status">{draftMessage}</p>}
         </>
       )}
       <div className="local-notice">

@@ -32,7 +32,7 @@ Open <http://127.0.0.1:4173/editor.html>. Stop the server with Ctrl+C. On Linux,
 1. Open the built-in sample. Search for “daylight”, highlight a passage, undo, redo, export and reopen. Check [editing quality](editing-quality.md) and [large-file measurements](release-0.3.md).
 2. Wait for **Offline ready** in **Reader settings**, then disconnect from the network. Reload, import a synthetic PDF, edit and export. Inspect requests and browser storage. Identify which data is saved automatically, which requires opt-in and what remains after closing the tab.
 3. Try **Tools → Clear properties** on a synthetic unsigned PDF with author and title fields. Check document properties in another viewer, then undo the change. Inspect annotations, attachments and searchable text separately. This tool has a deliberately narrow scope.
-4. Under **Protect → Password**, set a disposable password containing accented characters. Use a decomposed spelling (NFD) in the first field and a composed one (NFC) in the confirmation field. Download the PDF and test both spellings in Nubo. Open it in another viewer. In Nubo, verify the wrong-password message, successful reading and search, disabled edits and drafts, and unchanged encrypted bytes after **Save copy**.
+4. Under **Protect → Password**, set a disposable password containing accented characters. Use a decomposed spelling (NFD) in the first field and a composed one (NFC) in the confirmation field. Check for the normalization notice. Download the PDF and test both spellings in Nubo. With a disposable local draft enabled, check the unencrypted-draft notice, cancel deletion, then confirm it and check both draft stores. Open it in another viewer. In Nubo, verify the wrong-password message, successful reading and search, disabled edits and drafts, and unchanged encrypted bytes after **Save copy**.
 5. Under **Protect → Recipient key**, follow the [protection guide](../PROTECTION.md) to generate test keys, check the public fingerprint, protect and reopen a sample. Verify that the explicit unencrypted export warning appears. Run the optional independent format checks below.
 6. Use the synthetic form and outline in [the safety tests](../test-safety.mjs). Delete the second page, check the exported streams, verify that the first page retains its field and bookmark, then undo. Check that bookmarks and links to the removed page disappear. Use the [linked and tagged fixtures](../test-page-selection.mjs) to extract `3,1` through **Tools → Organize pages**. Inspect all output objects for the marker exclusive to page 2 and confirm the remaining links work. Verify that the UI discloses the loss of accessibility structure. Unknown references to omitted pages must stop the export. Neither operation provides secure redaction.
 7. Open the synthetic signature fixture. Check the read-only label, disabled tools and drafts, keyboard shortcuts and byte equality after **Save copy**. This exercises detection only. It cannot establish the validity of any signature.
@@ -41,7 +41,7 @@ Open <http://127.0.0.1:4173/editor.html>. Stop the server with Ctrl+C. On Linux,
 
 ## Additional browser checks
 
-With Playwright and its host dependencies available, run `npx playwright install firefox webkit` and `npm run test:compat`. The [compatibility suite](../test-compat.mjs) runs the signature, extraction, password, and recipient-key scenarios. It does not include the entire Chromium suite or cover Safari on Apple devices.
+With Playwright and its host dependencies available, run `npx playwright install firefox webkit` and `npm run test:compat`. The [compatibility suite](../test-compat.mjs) runs the editing suite (including offline text and image edits, forms and OCR), signature detection, extraction, password, draft deletion and recipient-key scenarios. It does not include the entire Chromium suite or cover Safari on Apple devices.
 
 ## Optional independent format checks
 
@@ -61,6 +61,19 @@ To check page removal and extraction independently, install Poppler with `pdftot
 .venv/bin/python -m pip install reportlab PyMuPDF
 .venv/bin/python scripts/check-page-selection.py
 ```
+
+## Test other PDF generators
+
+Install LibreOffice Writer, Poppler (including `pdftocairo`) and qpdf. Set `SOFFICE` to the path of the LibreOffice executable if it is outside PATH. Use the virtual environment above.
+
+```sh
+.venv/bin/python -m pip install python-docx Pillow
+.venv/bin/python scripts/check-page-rendering.py
+```
+
+The script creates a synthetic DOCX with three distinct images and exports it with LibreOffice. It also generates a Cairo copy, a nested page tree with inherited fonts, rotation and page boxes, and a simulated grayscale scan with JPEG images. A hardware scanner may produce a different file structure. It checks extraction, deletion and movement for each source. MuPDF compares page pixels, text and geometry. The script inspects every stored image in the output against the images actually drawn on the selected pages. qpdf checks structure when installed. The DOCX tests LibreOffice's PDF writer. Microsoft Word's native PDF exporter needs its own fixtures.
+
+The [graphics fixtures](../test-page-graphics.mjs) cover nested forms, multiple content streams, false matches in strings, retained labels, unverified image references and a disabled layer. In the editor, confirm extraction of the layered file stops with an explanation and that exporting the untouched document returns the original bytes. Repeat with a PDF exported by an unrelated application.
 
 ## Evidence and limits
 

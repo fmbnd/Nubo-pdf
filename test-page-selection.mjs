@@ -184,6 +184,9 @@ export async function testPageSelection() {
     "append",
     new Blob([await linkedPages()]),
   );
+  const merged = await PDFDocument.load(appended.bytes);
+  const named = merged.getPage(1).node.Annots().lookup(5).lookup(key("Dest"));
+  assert.equal(named.get(0), merged.getPage(3).ref);
   const subset = await organize(appended.bytes, 1, "extract", "4,2");
   const appendedDoc = await PDFDocument.load(subset.bytes);
   assert.equal(appendedDoc.getPageCount(), 2);

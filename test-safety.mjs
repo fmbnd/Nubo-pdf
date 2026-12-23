@@ -1,3 +1,4 @@
+import { graphics, checkImages } from "./test-page-graphics.mjs";
 import { linkedPages, checkSelected } from "./test-page-selection.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -165,16 +166,42 @@ export async function testSafety(browser, url) {
     assert.deepEqual(await copy("Save copy"), bytes);
     console.log("Signature indicators block edits and preserve original bytes");
 
-    await open("Linked.pdf", await linkedPages());
-    await btn("Tools").click();
+    async function extract(range) {
+      await btn("Tools").click();
+      await page
+        .locator(".tool-list button")
+        .filter({ hasText: "Organize pages" })
+        .click();
+      await page.locator("dialog").getByLabel("Action").selectOption("extract");
+      await page.getByLabel("Pages to keep").fill(range);
+      await page.getByText(/accessibility structure/).waitFor();
+      await btn("Extract pages").click();
+    }
+
+    const layered = Buffer.from(await graphics(null, { hidden: true }));
+    await open("Layered.pdf", layered);
+    await extract("1");
     await page
-      .locator(".tool-list button")
-      .filter({ hasText: "Organize pages" })
-      .click();
-    await page.locator("dialog").getByLabel("Action").selectOption("extract");
-    await page.getByLabel("Pages to keep").fill("3,1");
-    await page.getByText(/accessibility structure/).waitFor();
-    await btn("Extract pages").click();
+      .getByRole("alert")
+      .filter({ hasText: "hidden content" })
+      .waitFor();
+    await btn("Close tools").click();
+    await page.getByRole("main", { name: "Page 1 of 3" }).waitFor();
+    assert.deepEqual(await copy("Export PDF"), layered);
+
+    await open(
+      "Graphics.pdf",
+      Buffer.from(await graphics(["q 40 0 0 40 50 50 cm /Red Do Q"])),
+    );
+    await extract("1");
+    await page.getByRole("main", { name: "Page 1 of 1" }).waitFor();
+    await checkImages(await copy("Export PDF"), [91]);
+    console.log(
+      "Layered input stays intact and only the selected image is exported",
+    );
+
+    await open("Linked.pdf", await linkedPages());
+    await extract("3,1");
     await page.getByRole("main", { name: "Page 1 of 2" }).waitFor();
     await checkSelected(await copy("Export PDF"), true);
     console.log(

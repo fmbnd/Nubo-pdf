@@ -122,6 +122,10 @@ export function pruneNavigation(pdf, pages, extracting) {
     return true;
   }
   function keepAction(action) {
+    if (action?.has(key("Next")))
+      throw Error(
+        "This PDF uses chained actions. Choose a copy without these actions to preserve navigation.",
+      );
     return action?.lookup(key("S")) !== key("GoTo") || keepTarget(action, "D");
   }
   function keepItem(item) {
@@ -148,4 +152,62 @@ export function pruneNavigation(pdf, pages, extracting) {
   const open = pdf.catalog.lookup(key("OpenAction"));
   if (open instanceof PDFDict ? !keepAction(open) : open && !resolve(open))
     pdf.catalog.delete(key("OpenAction"));
+}
+
+// Page labels are indexed by position. A range can start or stop anywhere
+// in the selection, so make each retained page's original label explicit.
+export function remapPageLabels(pdf, pages) {
+  const { catalog, context } = pdf;
+  const root = catalog.lookup(key("PageLabels"));
+  if (!root) return;
+  const ranges = new Map();
+  const pending = [root];
+  const visited = new Set();
+  while (pending.length) {
+    const node = pending.pop();
+    if (!(node instanceof PDFDict) || visited.has(node)) invalid();
+    visited.add(node);
+    const kids = node.lookup(key("Kids"));
+    if (kids) {
+      for (const kid of kids.asArray()) pending.push(context.lookup(kid));
+      continue;
+    }
+    const nums = node.lookup(key("Nums"));
+    if (!(nums instanceof PDFArray) || nums.size() % 2) invalid();
+    for (let i = 0; i < nums.size(); i += 2) {
+      const index = nums.lookup(i)?.asNumber?.();
+      const spec = nums.lookup(i + 1);
+      if (
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= pdf.getPageCount() ||
+        ranges.has(index) ||
+        !(spec instanceof PDFDict)
+      )
+        invalid();
+      ranges.set(index, spec);
+    }
+  }
+  const labels = new Map();
+  let range, start;
+  pdf.getPages().forEach(({ ref }, index) => {
+    if (ranges.has(index)) {
+      range = ranges.get(index);
+      start = index;
+    }
+    if (!range) invalid();
+    const label = range.clone();
+    if (range.has(key("S"))) {
+      const number = (range.lookup(key("St"))?.asNumber() ?? 1) + index - start;
+      if (!Number.isSafeInteger(number) || number < 1) invalid();
+      label.set(key("St"), PDFNumber.of(number));
+    }
+    labels.set(ref, label);
+  });
+  const nums = context.obj([]);
+  pages.forEach(({ ref }, index) => {
+    nums.push(PDFNumber.of(index));
+    nums.push(labels.get(ref));
+  });
+  catalog.set(key("PageLabels"), context.obj({ Nums: nums }));
 }

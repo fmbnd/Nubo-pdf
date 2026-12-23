@@ -28,6 +28,26 @@ export async function testPassword(browser, url) {
   page.setDefaultTimeout(30000);
   const btn = (name) => page.getByRole("button", { name, exact: true });
   const click = (name) => btn(name).click();
+  function draftCounts() {
+    return page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open(
+            "nubo-drafts-" + new URL(".", location.href).pathname,
+          );
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const db = request.result;
+            const stores = ["index", "files"];
+            const tx = db.transaction(stores);
+            const counts = stores.map((name) => tx.objectStore(name).count());
+            tx.oncomplete = () => resolve(counts.map((c) => c.result));
+            tx.onabort = () => reject(tx.error);
+            db.close();
+          };
+        }),
+    );
+  }
   async function download(name) {
     const event = page.waitForEvent("download");
     await click(name);
@@ -83,7 +103,12 @@ export async function testPassword(browser, url) {
     await input.setInputFiles("public/Guide.pdf");
     await page.getByText("Guide.pdf", { exact: true }).waitFor();
     console.log("Document properties, XMP, visible content and undo passed");
+    await click("Reader settings");
+    await click("Enable drafts for this PDF");
+    await page.getByText("Current", { exact: true }).waitFor();
+    await click("Close settings");
     await click("Protect");
+    await page.getByText(/current draft stays unencrypted/).waitFor();
     assert.equal(await btn("Password").getAttribute("aria-pressed"), "true");
     const pwd = page.getByLabel("New PDF password");
     const repeat = page.getByLabel("Confirm PDF password");
@@ -104,12 +129,28 @@ export async function testPassword(browser, url) {
         .evaluate((el) => el.scrollWidth <= el.clientWidth),
     );
     await pwd.fill(pass.normalize("NFD"));
+    await page.getByText(/changes when normalized/).waitFor();
+    await pwd.fill(pass.normalize("NFC"));
+    assert.equal(await page.getByText(/changes when normalized/).count(), 0);
+    await pwd.fill(pass.normalize("NFD"));
     await repeat.fill(pass.normalize("NFC"));
     await click("Protect with password");
     const file = await download("Download protected PDF");
     assert.equal(file.name, "Protected.pdf");
     assert.ok(file.buffer.subarray(0, 5).equals(Buffer.from("%PDF-")));
+    page.once("dialog", (d) => d.dismiss());
+    await click("Delete local draft");
+    await page.getByText(/current draft stays unencrypted/).waitFor();
+    assert.deepEqual(await draftCounts(), [1, 1]);
+    page.once("dialog", (d) => d.accept());
+    await click("Delete local draft");
+    await page.getByText(/Draft deleted/).waitFor();
+    assert.deepEqual(await draftCounts(), [0, 0]);
     await click("Close protection");
+    await click("Reader settings");
+    await btn("Enable drafts for this PDF").waitFor();
+    assert.equal(await btn("Delete draft Guide.pdf").count(), 0);
+    await click("Close settings");
     await page.locator("header input[type=file]").setInputFiles(file);
     const password = page.getByLabel("PDF password", { exact: true });
     await password.fill(randomUUID());

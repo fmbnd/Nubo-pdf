@@ -17,8 +17,21 @@ The [README](README.md) lists what works today. The proposals below include both
 
 - Run the [review checklist](docs/phase-3-review.md) and independent format checks. Include LibPDF 0.5.4, the PDFium reader, Web Crypto integration, Unicode password handling and export failure paths in an independent security review.
 - Confirm the final host serves the intended application, headers and scripts. Inspect cookies and requests separately from local document processing. Prefer a dedicated origin without injected scripts.
-- Check the reader, forms, signed documents, offline mode and exports with real-world, non-confidential fixtures, assistive technology and additional browsers. Expand the focused Firefox and WebKit checks to cover the full editing suite and test Safari on Apple devices.
+- Check the reader, forms, signed documents, offline mode and exports with real-world, non-confidential fixtures, assistive technology and additional browsers. Expand the Firefox and WebKit editing checks to cover the remaining reading and offline workflows. Test Safari on Apple devices.
 - Treat signature validation and secure redaction as separate projects with independent acceptance tests. Page deletion, metadata cleanup and visual overlays cannot substitute for redaction.
+
+## Page integrity and private sharing
+
+For page organization, pdf-lib owns page structure, links, resources and serialization. Nubo reopens selections for structural checks. Independent tests use MuPDF for rendering, pypdf for object inspection and qpdf for syntax. PDF.js handles browser display, PDFium handles supported content changes and verifies password exports, and LibPDF writes password-protected files.
+
+Before releasing 0.4, extend the [generator checks](docs/phase-3-review.md#test-other-pdf-generators) to native Microsoft Word, Apple Quartz, InDesign and scanner output. Check missing fonts, page boundaries, rotation, annotations, labels, image masks and hidden layers. A refused operation must leave the current document intact. Prioritize keyboard placement of notes, editable standard annotations, Portuguese and the remaining cross-browser reading tests in the next iteration.
+
+**Proposed feature · Share safely.** Create a separate copy for external review. Let the user select text and image regions for permanent removal, inspect metadata, attachments, layers and comments, then review a summary of proposed changes before export. Preserve the original and keep all processing local.
+
+- Rebuild affected content and remove obsolete resources. Preserve accessibility where possible and disclose any losses before export.
+- Reopen the actual output with an independent reader. Compare unaffected regions, inspect objects and images, and check for the selected text and hidden content.
+- Report each check as passed, failed or unavailable. Include counts only for checks that ran. Block verified export when required checks fail or cannot run. Keep the report free of private search terms.
+- Require independent review on representative files before advertising secure redaction. Page selection alone cannot provide this guarantee.
 
 ## Phase 2 validation and follow-up
 

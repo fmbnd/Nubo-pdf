@@ -316,14 +316,20 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
             </select>
           </label>
           {operation === "append" ? (
-            <label>
-              PDF to append
-              <input
-                type="file"
-                accept=".pdf"
-                onChange={(e) => setOther(e.target.files[0])}
-              />
-            </label>
+            <>
+              <label>
+                PDF to append
+                <input
+                  type="file"
+                  accept=".pdf"
+                  aria-describedby="append-limits"
+                  onChange={(e) => setOther(e.target.files[0])}
+                />
+              </label>
+              <p id="append-limits">
+                Choose a PDF without layers or form fields.
+              </p>
+            </>
           ) : operation === "move" ? (
             <label>
               New position
@@ -348,8 +354,9 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
               <p>
                 Keep only the selected pages. Extraction removes bookmarks,
                 document properties, accessibility structure and links to
-                omitted pages. Shared resources, earlier copies and drafts may
-                retain information. Do not use extraction for redaction.
+                omitted pages. PDFs with layers cannot be extracted. Shared
+                resources, earlier copies and drafts may retain information. Do
+                not use extraction for redaction.
               </p>
             </>
           )}

@@ -9,7 +9,12 @@ import {
   PDFRadioGroup,
 } from "pdf-lib";
 import { loadEditable } from "./document-session.js";
-import { extractPages } from "./page-selection.js";
+import { remapPageLabels, pruneNavigation } from "./page-navigation.js";
+import {
+  extractPages,
+  materializePage,
+  requireNoLayers,
+} from "./page-selection.js";
 
 function fieldsOf(pdf) {
   const acro = pdf.catalog.lookup(PDFName.of("AcroForm"));
@@ -86,19 +91,28 @@ export async function organize(bytes, page, action, value) {
     if (!Number.isInteger(at) || at < 1 || at > pdf.getPageCount())
       throw Error("Choose a valid position in this document.");
     const selected = pdf.getPage(page - 1);
+    const order = pdf.getPages().slice();
+    order.splice(page - 1, 1);
+    order.splice(at - 1, 0, selected);
+    remapPageLabels(pdf, order);
+    materializePage(selected);
     pdf.removePage(page - 1);
     pdf.insertPage(at - 1, selected);
     return { bytes: await pdf.save(), page: at };
   }
   if (action === "append") {
     const input = await loadEditable(await value.arrayBuffer());
+    requireNoLayers(input);
     if (fieldsOf(input).length)
       throw Error(
         "Appending interactive forms could lose field data. Choose a plain PDF.",
       );
+    // Resolve named links while the input catalog is still available.
+    pruneNavigation(input, input.getPages(), true);
     const start = pdf.getPageCount() + 1;
     // Copy by reference so that links and annotation backreferences point
     // at the appended leaves instead of separate, hidden page copies.
+    for (const page of input.getPages()) materializePage(page);
     const copier = PDFObjectCopier.for(input.context, pdf.context);
     for (const page of input.getPages()) {
       const ref = copier.copy(page.ref);

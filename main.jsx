@@ -154,7 +154,7 @@ function App() {
     if (busy) return;
     setBusy(true);
     try {
-      await action();
+      return await action();
     } catch (e) {
       alert(
         /WinAnsi/.test(e.message)
@@ -270,10 +270,12 @@ function App() {
         await deleteDraft(saved);
         if (draft?.id === saved.id) setData({ ...data, draft: null });
         setWarning("");
+        return true;
       } catch {
         setWarning(
           "Could not delete the draft. Refresh the list and try again.",
         );
+        return false;
       }
     });
   }
@@ -669,7 +671,7 @@ function App() {
                 disabled={doc.numPages === 1}
                 onClick={() =>
                   confirm(
-                    "Delete this page from the working copy? Links and bookmarks to it will be removed. Tagged PDFs will lose their accessibility structure throughout the document. Shared resources, history and drafts may retain information. Page deletion is not secure redaction.",
+                    "Delete this page from the working copy? Links and bookmarks to it will be removed. PDFs with layers cannot be changed this way. Tagged PDFs will lose their accessibility structure throughout the document. Shared resources, history and drafts may retain information. Page deletion is not secure redaction.",
                   ) &&
                   run(async () =>
                     applyBytes(
@@ -951,6 +953,7 @@ function App() {
           <ProtectionDialog
             pdf={list[i]}
             initialFile={protection.file}
+            onDeleteDraft={draft ? () => remove(draft) : null}
             onClose={() => setProtection(null)}
             onUnlock={async (bytes) => {
               if (canReplace())

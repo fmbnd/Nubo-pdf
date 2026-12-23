@@ -31,3 +31,22 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:compat -- ${{ matrix.browser }}
+  page-rendering:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Install PDF generators and independent readers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-liberation poppler-utils qpdf
+          python -m pip install python-docx Pillow pypdf PyMuPDF reportlab
+      - run: python scripts/check-page-selection.py
+      - run: python scripts/check-page-rendering.py

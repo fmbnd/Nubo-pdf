@@ -13,7 +13,7 @@ In the private report, include the affected build, operating system, browser, ex
 - Use synthetic documents for testing. Keep the original separately and verify every important export with another reader.
 - Replace password-protected copies created by the initial 0.4 development preview (`0.4.0-dev.0`) from trusted originals using a trusted tool and fresh passwords. Updating the app does not change earlier downloads. The public 0.3 editor did not offer PDF password export.
 - Avoid editing digitally signed originals. The Phase 3 preview opens files with signature indicators or failed inspection in read-only mode. Signature authenticity, certificate trust and timestamps are unverified. The 0.3 release lacks this general editing restriction.
-- Recreate sensitive page selections made with 0.3 or a 0.4 preview before `0.4.0-dev.2` from trusted originals. Earlier exports can retain content from pages outside the selection. Check any copies already shared.
+- Review copies made with 0.3 or a preview through `0.4.0-dev.2`. Page selections can include images from omitted pages or expose hidden layers. Moving a page can change its appearance. Recreate sensitive selections from trusted originals and check any copies already shared.
 - Never rely on extracting or deleting a page, clearing properties or covering text to redact information. Earlier copies, drafts, attachments, shared resources and undo history can retain content. The 0.3 release may also keep removed pages in the exported PDF.
 - Use a trusted local build when the hosting environment matters. A hosting provider can change delivered code, set cookies or log requests. Browser extensions, downloaded files and local storage are outside the protection of the web app.
 

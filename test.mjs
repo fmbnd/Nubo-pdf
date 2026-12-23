@@ -1,3 +1,4 @@
+import { testPageGraphics } from "./test-page-graphics.mjs";
 import { testPageSelection, testTaggedReport } from "./test-page-selection.mjs";
 import { testSafety } from "./test-safety.mjs";
 import { testPassword } from "./test-password.mjs";
@@ -17,6 +18,7 @@ assert.equal(nextHistory(Array(16).fill(unit), 15, unit).length, 16);
 assert.deepEqual(nextHistory([big, big], 1, big), [big, big]);
 assert.deepEqual(nextHistory([unit, big], 0, unit), [unit, unit]);
 await testPageSelection();
+await testPageGraphics();
 const server = await preview({ preview: { port: 5278, strictPort: true } });
 let browser;
 try {
