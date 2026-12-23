@@ -149,6 +149,43 @@ export async function testSafety(browser, url) {
   };
   try {
     await page.goto(url);
+    for (const [trigger, close] of [
+      ["Annotations", "Close annotations"],
+      ["Tools", "Close tools"],
+      ["Protect", "Close protection"],
+      ["Reader settings", "Close settings"],
+    ]) {
+      const origin = btn(trigger);
+      await origin.focus();
+      await page.keyboard.press("Enter");
+      await btn(close).waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+      assert.equal(
+        await origin.evaluate((el) => el === document.activeElement),
+        true,
+        trigger + " keyboard focus",
+      );
+      await origin.click();
+      await btn(close).click();
+      assert.equal(
+        await origin.evaluate((el) => el === document.activeElement),
+        true,
+        trigger + " click focus",
+      );
+    }
+    await btn("Find").focus();
+    await page.keyboard.press("a");
+    await btn("Close annotations").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    assert.equal(
+      await btn("Find").evaluate((el) => el === document.activeElement),
+      true,
+    );
+    console.log(
+      "Dialog focus returns after keyboard shortcuts, Escape and close buttons",
+    );
     await open("Signed.pdf", bytes);
     await page.getByText("Signature detected · Read only").waitFor();
     assert.ok(await btn("Protect").isDisabled());
@@ -179,6 +216,7 @@ export async function testSafety(browser, url) {
       await page.locator("dialog").getByLabel("Action").selectOption("extract");
       await page.getByLabel("Pages to keep").fill(range);
       await page.getByText(/accessibility structure/).waitFor();
+      await page.getByText(/PDF\/A compliance/).waitFor();
       await btn("Extract pages").click();
     }
 
@@ -264,6 +302,7 @@ export async function testSafety(browser, url) {
       note.replaceAll(" ", ""),
     );
     const withNote = await copy("Export PDF");
+    await page.getByText("Copies include comments and their dates.").waitFor();
     assert.equal((await listAnnotations(withNote))[0].text, note);
     assert.equal(prompts.length, 1);
     console.log(

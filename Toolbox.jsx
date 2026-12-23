@@ -354,9 +354,10 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
               <p>
                 Keep only the selected pages. Extraction removes bookmarks,
                 document properties, accessibility structure and links to
-                omitted pages. PDFs with layers cannot be extracted. Shared
-                resources, earlier copies and drafts may retain information. Do
-                not use extraction for redaction.
+                omitted pages. Extraction does not preserve PDF/A compliance or
+                output color profiles. PDFs with layers cannot be extracted.
+                Shared resources, earlier copies and drafts may retain
+                information. Do not use extraction for redaction.
               </p>
             </>
           )}
@@ -413,9 +414,9 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
             and before protecting a copy.
           </p>
           <p className="caution">
-            This cannot redact content. Attachments, OCR text, comments, image
-            metadata, earlier copies and other hidden data may still identify
-            you.
+            Comments and their dates stay in the PDF. This cannot redact
+            content. Attachments, OCR text, image metadata, earlier copies and
+            other hidden data may still identify you.
           </p>
           <button
             className="primary"

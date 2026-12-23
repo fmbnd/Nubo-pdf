@@ -176,26 +176,24 @@ export function remapPageLabels(pdf, pages) {
     if (!(nums instanceof PDFArray) || nums.size() % 2) invalid();
     for (let i = 0; i < nums.size(); i += 2) {
       const index = nums.lookup(i)?.asNumber?.();
+      if (!Number.isSafeInteger(index) || index < 0) invalid();
+      // Some producers leave ranges for pages removed in earlier edits.
+      if (index >= pdf.getPageCount()) continue;
       const spec = nums.lookup(i + 1);
-      if (
-        !Number.isInteger(index) ||
-        index < 0 ||
-        index >= pdf.getPageCount() ||
-        ranges.has(index) ||
-        !(spec instanceof PDFDict)
-      )
-        invalid();
+      if (ranges.has(index) || !(spec instanceof PDFDict)) invalid();
       ranges.set(index, spec);
     }
   }
   const labels = new Map();
-  let range, start;
+  // A missing initial range uses ordinary one-based page numbers until
+  // the first explicit range. Preserve these numbers across reordering.
+  let range = context.obj({ S: "D" });
+  let start = 0;
   pdf.getPages().forEach(({ ref }, index) => {
     if (ranges.has(index)) {
       range = ranges.get(index);
       start = index;
     }
-    if (!range) invalid();
     const label = range.clone();
     if (range.has(key("S"))) {
       const number = (range.lookup(key("St"))?.asNumber() ?? 1) + index - start;

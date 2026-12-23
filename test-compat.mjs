@@ -7,7 +7,8 @@ import { testProtection } from "./test-protection.mjs";
 
 const engines = { firefox, webkit };
 const names = process.argv.slice(2);
-const port = Number(process.env.NUBO_TEST_PORT || 5308);
+const defaultPort = names.length === 1 && names[0] === "webkit" ? 5309 : 5308;
+const port = Number(process.env.NUBO_TEST_PORT || defaultPort);
 const server = await preview({ preview: { port, strictPort: true } });
 try {
   for (const name of names.length ? names : Object.keys(engines)) {

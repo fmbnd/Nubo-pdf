@@ -129,8 +129,11 @@ async function saveSelection(pdf, pages, excluded, extracting) {
   const removed = removedObjects(excluded, pdf.context);
   remapPageLabels(pdf, pages);
   pruneNavigation(pdf, pages, extracting);
+  const originalNumbers = new Map(
+    pdf.getPages().map((page, i) => [page.ref, i + 1]),
+  );
   installPageTree(pdf, pages, extracting);
-  const checkGraphic = trimPageGraphics(pdf, pages);
+  const checkGraphic = trimPageGraphics(pdf, pages, originalNumbers);
   pruneObjects(pdf, new Set(pages.map((p) => p.node)), removed, checkGraphic);
   const bytes = await pdf.save({
     updateFieldAppearances: false,

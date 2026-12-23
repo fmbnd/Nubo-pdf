@@ -85,9 +85,16 @@ Install LibreOffice Writer, Poppler (including `pdftocairo`) and qpdf. Set `SOFF
 .venv/bin/python scripts/check-page-rendering.py
 ```
 
-The script creates a synthetic DOCX with three distinct images and exports it with LibreOffice. It also generates a Cairo copy, a nested page tree with inherited fonts, rotation and page boxes, and a simulated grayscale scan with JPEG images. A hardware scanner may produce a different file structure. It checks extraction, deletion and movement for each source. MuPDF compares page pixels, text and geometry. The script inspects every stored image in the output against the images actually drawn on the selected pages. qpdf checks structure when installed. The DOCX tests LibreOffice's PDF writer. Microsoft Word's native PDF exporter needs its own fixtures.
+The script creates a synthetic DOCX with three distinct images and exports it with LibreOffice. It also generates a Cairo copy, a nested page tree with inherited fonts, rotation and page boxes, and a simulated grayscale scan with JPEG images. A hardware scanner may produce a different file structure. It checks extraction, deletion and movement for each source. MuPDF compares page pixels, text and geometry. The script inspects every stored image in the output against the images actually drawn on the selected pages. qpdf checks structure when installed. The shared-resource check compares pattern rendering and looks for the omitted markers in stored objects and decoded streams. See [public sample results](generator-checks.md) for separate Word, Quartz, InDesign and scanner tests.
 
 The [graphics fixtures](../test-page-graphics.mjs) cover nested forms, multiple content streams, false matches in strings, retained labels, unverified image references and a disabled layer. In the editor, confirm extraction of the layered file stops with an explanation and that exporting the untouched document returns the original bytes. Repeat with a PDF exported by an unrelated application.
+
+## Focus, privacy and resource cleanup
+
+- From each of **Annotations**, **Tools**, **Protect** and **Reader settings**, press Escape and check that focus returns to the opening control. Repeat with the close button. Focus **Find**, press A, then Escape. Focus should return to **Find**.
+- Confirm the extraction warning mentions loss of PDF/A compliance and accessibility structure. Export an annotated document after **Clear properties**. Check the notice that comments and dates remain in the file.
+- Run [shared resource checks](../test-shared-resources.mjs) with `npm test`. The fixtures include nested property lists, a stamp, unused patterns and shadings, missing names, duplicate labels and a selection exceeding 64 MiB of decoded instructions. Confirm that errors identify the original page when possible.
+- CI uses Chromium on Linux, Windows and Intel macOS 15, plus Firefox and WebKit on Linux. The Intel job replaces the unavailable hosted ARM runner for this preview. A WebKit run does not cover Safari on a Mac. For separate local Firefox and WebKit processes, run `npm run build` once, then `node test-compat.mjs firefox` and `node test-compat.mjs webkit`. They default to ports 5308 and 5309.
 
 ## Evidence and limits
 

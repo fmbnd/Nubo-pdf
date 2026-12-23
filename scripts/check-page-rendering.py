@@ -48,10 +48,15 @@ def generate(folder):
     run(["node", "--input-type=module", "-e", """
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { resourceFixture } from './test-shared-resources.mjs';
 import { inheritedPages } from './test-page-graphics.mjs';
 import { deletePage } from './page-selection.js';
 import { organize } from './document-edits.js';
 const file = name => join(process.argv[1], name + '.pdf');
+const shared = await resourceFixture();
+writeFileSync(file('shared'), shared);
+writeFileSync(file('shared-delete'), await deletePage(shared, 1));
+writeFileSync(file('shared-extract'), (await organize(shared,1,'extract','1')).bytes);
 writeFileSync(file('inherited'), await inheritedPages());
 for (const name of ['writer', 'cairo', 'inherited', 'scan']) {
   const bytes = readFileSync(file(name));
@@ -62,13 +67,16 @@ for (const name of ['writer', 'cairo', 'inherited', 'scan']) {
 """, str(folder)], cwd=ROOT, check=True)
 
 
-def images(path, doc):
-    # Enumerate all stored objects, including images unreachable from pages.
-    reader = PdfReader(path)
+def stored_ids(reader):
+    # Include unreachable objects but skip unused slots in sparse xref tables.
     ids = set(reader.xref_objStm)
     for table in reader.xref.values():
         ids.update(i for i, offset in table.items() if offset and i)
-    return sorted(doc.xref_stream(i) for i in ids
+    return ids
+
+
+def images(path, doc):
+    return sorted(doc.xref_stream(i) for i in stored_ids(PdfReader(path))
                   if doc.xref_get_key(i, "Subtype") == ("name", "/Image"))
 
 
@@ -103,8 +111,31 @@ def check(folder, name):
                 print(action, "matched pixels and text,", len(expected), "stored images")
 
 
+def check_shared(folder):
+    with fitz.open(folder / "shared.pdf") as original:
+        expected = original[0].get_pixmap().samples
+        assert expected != original[1].get_pixmap().samples
+        for action in ["extract", "delete"]:
+            output = folder / f"shared-{action}.pdf"
+            if which("qpdf"):
+                run(["qpdf", "--check", output], capture_output=True, check=True)
+            reader = PdfReader(output)
+            with fitz.open(output) as result:
+                assert len(result) == 1 and not result.is_repaired
+                assert result[0].get_pixmap().samples == expected
+                for i in stored_ids(reader):
+                    assert "ONLY-Drop" not in result.xref_object(i)
+                    assert b"ONLY-Drop" not in (result.xref_stream(i) or b"")
+            resources = reader.pages[0]["/Resources"]
+            for name in ["/Pattern", "/Properties", "/Shading", "/ExtGState"]:
+                assert list(resources[name]) == ["/Keep"]
+            assert list(resources["/Pattern"]["/Keep"]["/Resources"]["/Properties"]) == ["/Keep"]
+            print(action, "matched pattern pixels and removed unused resource markers")
+
+
 with TemporaryDirectory() as tmp:
     dest = Path(tmp)
     generate(dest)
+    check_shared(dest)
     for fixture in ["writer", "cairo", "inherited", "scan"]:
         check(dest, fixture)

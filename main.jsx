@@ -34,6 +34,7 @@ import {
   CircleAlert,
 } from "lucide-react";
 import { useReader, openDocument } from "./reader";
+import { useDialogTrigger } from "./dialog-focus";
 import { useOffline } from "./offline";
 import { readDraft, saveDraft, deleteDraft } from "./drafts";
 import ReaderSettings from "./ReaderSettings";
@@ -111,6 +112,11 @@ function App() {
   const offline = useOffline();
   const { doc, name, list, i, draft } = data || {};
   const { page, go, scale, container } = reader;
+  const dialogTrigger = useDialogTrigger(
+    Boolean(review || settings || protection || toolbox),
+    busy,
+    container,
+  );
   const dirty =
     !!doc && !data.original.has(list[i]) && !downloaded?.has(list[i]);
   const unsaved = dirty && !draft;
@@ -330,12 +336,12 @@ function App() {
       container.current.focus({ preventScroll: true });
     });
   }
-  function openAnnotations() {
+  const openAnnotations = dialogTrigger(() => {
     if (data.readOnly) return;
     closeSearch();
     tool("Read");
     setReview(true);
-  }
+  });
   function highlight() {
     if (busy) return false;
     const marks = reader.selection();
@@ -548,7 +554,8 @@ function App() {
           className={
             data.unlocked && !data.readOnly ? "primary" : "protect-action"
           }
-          onClick={() => setProtection({})}
+          aria-haspopup="dialog"
+          onClick={dialogTrigger(() => setProtection({}))}
         >
           <LockKeyhole />
           Protect
@@ -560,7 +567,7 @@ function App() {
               : "export primary"
           }
           onClick={save}
-          title="Download a copy (Ctrl S)"
+          title="Download a copy (Ctrl S). Comments and their dates are included."
         >
           <Download />
           {data.readOnly && (!data.unlocked || data.passwordProtected)
@@ -580,7 +587,8 @@ function App() {
           <button
             title="Reader settings and local drafts"
             aria-label="Reader settings"
-            onClick={() => setSettings(true)}
+            aria-haspopup="dialog"
+            onClick={dialogTrigger(() => setSettings(true))}
           >
             <Settings2 />
           </button>
@@ -666,11 +674,11 @@ function App() {
               <button
                 className="all-tools"
                 aria-haspopup="dialog"
-                onClick={() => {
+                onClick={dialogTrigger(() => {
                   closeSearch();
                   tool("Read");
                   setToolbox(true);
-                }}
+                })}
               >
                 <LayoutGrid />
                 Tools
@@ -694,7 +702,7 @@ function App() {
                 disabled={doc.numPages === 1}
                 onClick={() =>
                   confirm(
-                    "Delete this page from the working copy? Links and bookmarks to it will be removed. PDFs with layers cannot be changed this way. Tagged PDFs will lose their accessibility structure throughout the document. Shared resources, history and drafts may retain information. Page deletion is not secure redaction.",
+                    "Delete this page from the working copy? Links and bookmarks to it will be removed. PDFs with layers cannot be changed this way. PDF/A compliance may be lost. Tagged PDFs will lose their accessibility structure throughout the document. Shared resources, history and drafts may retain information. Page deletion is not secure redaction.",
                   ) &&
                   run(async () =>
                     applyBytes(
@@ -871,7 +879,8 @@ function App() {
       <footer>
         <button
           className="privacy-status"
-          onClick={() => setSettings(true)}
+          aria-haspopup="dialog"
+          onClick={dialogTrigger(() => setSettings(true))}
           title="Reader settings and local drafts"
         >
           {data.unlocked ? (
@@ -903,7 +912,9 @@ function App() {
         </button>
         <span role="status">
           {mode === "Read"
-            ? ""
+            ? downloaded?.has(list[i])
+              ? "Copies include comments and their dates."
+              : ""
             : asset
               ? "Tap to place. Select Read to cancel."
               : mode === "Add note"
