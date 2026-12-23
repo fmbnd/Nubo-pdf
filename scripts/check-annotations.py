@@ -92,6 +92,30 @@ writeFileSync(path("final"),result);
     print("FreeText and Highlight passed in pypdf and MuPDF, including an external edit")
 
 
+def check_print_sample(folder):
+    sample = folder / "print.pdf"
+    run(["node", "scripts/make-annotation-sample.mjs", str(sample)], cwd=ROOT, check=True)
+    if which("qpdf"):
+        run(["qpdf", "--check", sample], check=True, capture_output=True)
+    reader = PdfReader(sample)
+    assert len(reader.pages) == 1
+    marks = [ref.get_object() for ref in reader.pages[0]["/Annots"]]
+    assert [a["/Subtype"] for a in marks] == ["/Highlight", "/FreeText"]
+    assert [a["/Contents"] for a in marks] == ["Confirm the opening day.", "Meet at the café at 9 am."]
+    assert all(a["/F"] == 4 and a["/AP"]["/N"]["/Subtype"] == "/Form" for a in marks)
+    with fitz.open(sample) as doc:
+        page = doc[0]
+        highlight, note = page.annots()
+        assert not highlight.rect.intersects(note.rect)
+        for mark in [highlight, note]:
+            assert page.rect.contains(mark.rect)
+            on = page.get_pixmap(clip=mark.rect)
+            off = page.get_pixmap(clip=mark.rect, annots=False)
+            assert on.samples != off.samples
+    print("Both sample annotations have print flags and visible appearances")
+
+
 with TemporaryDirectory() as directory:
     create(Path(directory))
     check(Path(directory))
+    check_print_sample(Path(directory))

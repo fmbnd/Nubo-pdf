@@ -5,7 +5,7 @@ Nubo PDF is an open-source browser reader and editor for people who want to work
 ## Pick a version
 
 - [Public 0.3 editor](https://nubo-pdf.boundlessllama6.chatgpt.site/editor.html) and [pinned release](https://github.com/fmbnd/Nubo-pdf/tree/v0.3.0) include the Phase 2 tools and experimental hybrid protection.
-- [Phase 3 source](https://github.com/fmbnd/Nubo-pdf/tree/phase-3) adds a password option, read-only handling for detected signatures, page cleanup and limited metadata cleanup. Use this branch for the following checks.
+- [Phase 3 source](https://github.com/fmbnd/Nubo-pdf/tree/phase-3) adds a password option, read-only handling for detected signatures, page cleanup and limited metadata cleanup. Use this branch for the following checks. See the [first release candidate](release-0.4-rc.1.md) for the scope and remaining manual checks.
 
 Use only synthetic files, disposable keys and fresh test passwords. Keep private keys, passwords and personal documents out of chats, bug reports and commits.
 
@@ -74,7 +74,7 @@ Run this check in the Python environment above with pypdf and PyMuPDF installed.
 .venv/bin/python scripts/check-annotations.py
 ```
 
-The test compares page streams before and after markup, reads annotations with pypdf, renders each rotation with MuPDF, changes a note in MuPDF and reopens it in Nubo. It also verifies removal of the highlight. The optional password interoperability check includes a note with accented text. Tests with Acrobat, Foxit, Apple Preview and physical printers are separate.
+The test compares page streams before and after markup, reads annotations with pypdf, renders each rotation with MuPDF, changes a note in MuPDF and reopens it in Nubo. It also verifies removal of the highlight. The optional password interoperability check includes a note with accented text. To check Acrobat Reader, Apple Preview and paper output, generate the [printable sample](annotation-review.md). Foxit compatibility also needs a separate run.
 
 ## Test other PDF generators
 

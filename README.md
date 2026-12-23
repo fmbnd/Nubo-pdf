@@ -6,9 +6,9 @@
 
 Read, annotate, and export PDFs in your browser. Nubo PDF processes your documents on your device. You can use it without an account or uploading your files.
 
-**This branch is the 0.4 development preview.** The [public 0.3 web app](https://github.com/fmbnd/Nubo-pdf/tree/v0.3.0) is a separate release. This preview adds editable notes and highlights, keyboard note placement, PDF passwords, read-only handling for detected signature indicators, safer page extraction and deletion and limited metadata cleanup. See the [review guide](docs/phase-3-review.md) for reproducible local checks and optional format interoperability tests. Use **Tools** to edit an existing passage or image, fill a form, place a signature or picture, organize pages, recognize text or compress a copy. Read the [release notes and performance results](docs/release-0.3.md). Nubo uses the [ISC license](LICENSE). Native desktop installers are not available yet.
+**This branch contains the first 0.4 release candidate (`0.4.0-rc.1`).** The [public 0.3 web app](https://github.com/fmbnd/Nubo-pdf/tree/v0.3.0) is a separate release. This preview adds editable notes and highlights, keyboard note placement, PDF passwords, read-only handling for detected signature indicators, safer page extraction and deletion and limited metadata cleanup. See the [review guide](docs/phase-3-review.md) for reproducible local checks and optional format interoperability tests. Use **Tools** to edit an existing passage or image, fill a form, place a signature or picture, organize pages, recognize text or compress a copy. Read the [release notes and performance results](docs/release-0.3.md). Nubo uses the [ISC license](LICENSE). Native desktop installers are not available yet.
 
-**Before testing**, see the [security policy](SECURITY.md). Replace any password-protected copies from the first 0.4 development preview using a trusted original. For confidential work, review the build and hosting environment first.
+**Before testing**, see the [security policy](SECURITY.md) and [release checklist](docs/release-0.4-rc.1.md). Replace any password-protected copies from the first 0.4 development preview using a trusted original. For confidential work, review the build and hosting environment first.
 
 ## Run locally
 
