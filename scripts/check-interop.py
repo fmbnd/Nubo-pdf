@@ -17,6 +17,7 @@ def run_nubo(body, folder, password):
     script = """
 import { readFileSync as read, writeFileSync as write } from 'node:fs';
 import { init } from '@embedpdf/pdfium';
+import { annotate } from './annotations.js';
 import { passwordCopy } from './password-pdf.js';
 import { protectPdf, unlockPdf, createKeys } from './protection.js';
 const dir = process.argv[1] + '/';
@@ -32,7 +33,10 @@ with tempfile.TemporaryDirectory() as folder:
     run_nubo("""
 const lib = await init({ wasmBinary: read('node_modules/@embedpdf/pdfium/dist/pdfium.wasm') });
 lib.PDFiumExt_Init();
-write(dir+'Password.pdf',await passwordCopy(lib,pdf,password));
+const reviewed = await annotate(pdf, {
+  kind: 'note', text: 'Revisão de teste', point: {index:0,x:50,y:640}
+});
+write(dir+'Password.pdf',await passwordCopy(lib,reviewed,password));
 """, folder, unicodedata.normalize("NFD", basic))
     reader = PdfReader(Path(folder, 'Password.pdf'))
     if not reader.is_encrypted or not reader.decrypt(basic.encode('utf-8')):
@@ -48,7 +52,11 @@ write(dir+'Password.pdf',await passwordCopy(lib,pdf,password));
         a.extract_text() != b.extract_text() for a, b in zip(reader.pages, original.pages)
     ):
         raise RuntimeError('Page count or text changed')
-    print('Password: pypdf opened an NFD input with the NFC password. Page counts and text match.')
+    comments = [a.get_object() for a in reader.pages[0]['/Annots']]
+    if not any(a['/Subtype'] == '/FreeText' and a['/Contents'] == 'Revisão de teste'
+               and a['/AP']['/N'].get_data() for a in comments):
+        raise RuntimeError('The protected file is missing its note or appearance')
+    print('pypdf opened an NFD input with the NFC password. Pages, text and note match.')
 
     phrase = secrets.token_urlsafe(32)
     run_nubo("""

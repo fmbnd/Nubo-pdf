@@ -50,3 +50,4 @@ jobs:
           python -m pip install python-docx Pillow pypdf PyMuPDF reportlab
       - run: python scripts/check-page-selection.py
       - run: python scripts/check-page-rendering.py
+      - run: python scripts/check-annotations.py

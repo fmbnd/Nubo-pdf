@@ -62,6 +62,20 @@ To check page removal and extraction independently, install Poppler with `pdftot
 .venv/bin/python scripts/check-page-selection.py
 ```
 
+## Review editable annotations
+
+Use the production build and a disposable PDF. Use **N** to enter a note, **Enter** to position it, arrow keys to move the marker and **Enter** to place it. Check **Shift** plus an arrow for fine adjustment and **Esc** for cancellation. Select a passage and press **H**. Open **Annotations** with **A**, edit the note and add a comment to the highlight. Remove one item, undo, redo, then export. Confirm the bytes of a signed original remain unchanged and the annotation controls are unavailable.
+
+Reopen the copy. Verify that the list shows the expected comments and page numbers. Check the file in a second reader with comments enabled and disabled. Check the print preview separately. Older Nubo marks are embedded in page content and cannot be converted back into comments.
+
+Run this check in the Python environment above with pypdf and PyMuPDF installed.
+
+```sh
+.venv/bin/python scripts/check-annotations.py
+```
+
+The test compares page streams before and after markup, reads annotations with pypdf, renders each rotation with MuPDF, changes a note in MuPDF and reopens it in Nubo. It also verifies removal of the highlight. The optional password interoperability check includes a note with accented text. Tests with Acrobat, Foxit, Apple Preview and physical printers are separate.
+
 ## Test other PDF generators
 
 Install LibreOffice Writer, Poppler (including `pdftocairo`) and qpdf. Set `SOFFICE` to the path of the LibreOffice executable if it is outside PATH. Use the virtual environment above.

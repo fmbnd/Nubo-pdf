@@ -1,3 +1,4 @@
+import { annotate, listAnnotations } from "./annotations.js";
 import { graphics, checkImages } from "./test-page-graphics.mjs";
 import { linkedPages, checkSelected } from "./test-page-selection.mjs";
 import assert from "node:assert/strict";
@@ -124,6 +125,8 @@ export async function testSafety(browser, url) {
   assert.throws(() => requireUnsigned(signed), /signatures/);
   const bytes = Buffer.from(await signed.save());
   assert.ok((await documentAccess(bytes)).readOnly);
+  for (const kind of ["note", "highlight", "edit", "remove"])
+    await assert.rejects(annotate(bytes, { kind }), /signatures/);
   signed.catalog.delete(key("AcroForm"));
   signed.context.register(signed.context.obj({ Type: "Sig" }));
   assert.ok((await documentAccess(await signed.save())).readOnly);
@@ -150,6 +153,7 @@ export async function testSafety(browser, url) {
     await page.getByText("Signature detected · Read only").waitFor();
     assert.ok(await btn("Protect").isDisabled());
     for (const action of [
+      "Annotations",
       "Add note",
       "Highlight",
       "Tools",
@@ -236,38 +240,75 @@ export async function testSafety(browser, url) {
     await page.getByLabel("Note text").fill(note);
     const paper = page.locator(".reader .page").first();
     await paper.click({ position: { x: 295, y: 213 } });
-    await page.locator(".textLayer").getByText(/End\./).waitFor();
-    const layout = await paper.evaluate((el) => {
-      const bounds = el.getBoundingClientRect();
-      return [...el.querySelectorAll(".textLayer span")]
-        .filter((span) => span.textContent)
-        .map((span) => {
-          const rect = span.getBoundingClientRect();
-          return {
-            text: span.textContent,
-            inside:
-              rect.left >= bounds.left &&
-              rect.right <= bounds.right &&
-              rect.top >= bounds.top &&
-              rect.bottom <= bounds.bottom,
-          };
-        });
+    const mark = paper.locator(".freeTextAnnotation");
+    await mark.waitFor({ state: "attached" });
+    const layout = await mark.evaluate((el) => {
+      const bounds = el.closest(".page").getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      const lines = Array.from(
+        el.querySelectorAll(".annotationTextContent span"),
+        (span) => span.textContent,
+      );
+      return {
+        lines,
+        inside:
+          rect.left >= bounds.left &&
+          rect.right <= bounds.right &&
+          rect.top >= bounds.top &&
+          rect.bottom <= bounds.bottom,
+      };
     });
-    assert.ok(layout.length > 1);
-    assert.ok(
-      layout.every((line) => line.inside),
-      JSON.stringify(layout),
-    );
+    assert.ok(layout.lines.length > 1 && layout.inside, JSON.stringify(layout));
     assert.equal(
-      layout
-        .map((line) => line.text)
-        .join("")
-        .replaceAll(" ", ""),
+      layout.lines.join("").replaceAll(" ", ""),
       note.replaceAll(" ", ""),
     );
+    const withNote = await copy("Export PDF");
+    assert.equal((await listAnnotations(withNote))[0].text, note);
     assert.equal(prompts.length, 1);
     console.log(
       "Wrapped note fits inside a rotated page near the lower-right edge",
+    );
+
+    await open("Reopened.pdf", withNote);
+    const press = (key) => page.keyboard.press(key);
+    await press("a");
+    await btn("Edit note 1 on page 1").click();
+    await page.getByLabel("Note text").fill("Revisão concluída");
+    await press("Enter");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    const edited = await copy("Export PDF");
+    assert.equal((await listAnnotations(edited))[0].text, "Revisão concluída");
+
+    await press("n");
+    await page.getByLabel("Note text").fill("Keyboard only");
+    await press("Enter");
+    const cursor = page.locator(".note-cursor");
+    await cursor.waitFor();
+    const left = await cursor.evaluate((el) => el.style.left);
+    await press("ArrowRight");
+    await press("Shift+ArrowUp");
+    assert.notEqual(await cursor.evaluate((el) => el.style.left), left);
+    await press("Enter");
+    await cursor.waitFor({ state: "detached" });
+    await press("a");
+    await btn("Remove note 2 on page 1").click();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.equal((await listAnnotations(await copy("Export PDF"))).length, 1);
+    await btn("Undo").click();
+    await page
+      .locator(".freeTextAnnotation")
+      .nth(1)
+      .waitFor({ state: "attached" });
+    const restored = await listAnnotations(await copy("Export PDF"));
+    assert.deepEqual(
+      restored.map((x) => x.text),
+      ["Revisão concluída", "Keyboard only"],
+    );
+    assert.deepEqual(errors, []);
+    assert.equal(prompts.length, 2);
+    console.log(
+      "Reopened notes, keyboard positioning, editing, removal and undo passed",
     );
   } finally {
     await page.close();

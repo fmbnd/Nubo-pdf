@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { rgb, degrees, BlendMode } from "pdf-lib";
+import { degrees } from "pdf-lib";
 import {
   FileText,
   LayoutGrid,
@@ -13,6 +13,7 @@ import {
   MousePointer2,
   Type,
   Highlighter,
+  MessageSquareText,
   Undo2,
   Redo2,
   RotateCw,
@@ -38,7 +39,8 @@ import { readDraft, saveDraft, deleteDraft } from "./drafts";
 import ReaderSettings from "./ReaderSettings";
 import Toolbox from "./Toolbox";
 import Thumbnail from "./Thumbnail";
-import { drawNote } from "./notes.js";
+import { annotate } from "./annotations.js";
+import { AnnotationDialog, NoteBar } from "./Annotations.jsx";
 import { documentAccess, loadEditable } from "./document-session.js";
 import { deletePage } from "./page-selection.js";
 import { nextHistory } from "./history";
@@ -82,6 +84,7 @@ const tools = [
 function App() {
   const [data, setData] = useState(null);
   const [mode, setMode] = useState("Read");
+  const [review, setReview] = useState(false);
   const [toolbox, setToolbox] = useState(false);
   const [asset, setAsset] = useState(null);
   const ghost = useRef();
@@ -319,22 +322,27 @@ function App() {
     if (i + 1 < list.length) run(() => show(list, i + 1));
   }
 
+  function addAnnotation(action) {
+    if (busy || data.readOnly) return;
+    run(async () => {
+      const bytes = await annotate(list[i], action);
+      await applyBytes(bytes);
+      container.current.focus({ preventScroll: true });
+    });
+  }
+  function openAnnotations() {
+    if (data.readOnly) return;
+    closeSearch();
+    tool("Read");
+    setReview(true);
+  }
   function highlight() {
     if (busy) return false;
     const marks = reader.selection();
     if (!marks.length) return false;
     window.getSelection().removeAllRanges();
     closeSearch();
-    change((pdf) => {
-      for (const { index, ...rect } of marks) {
-        pdf.getPage(index).drawRectangle({
-          ...rect,
-          color: rgb(1, 0.84, 0.12),
-          opacity: 0.42,
-          blendMode: BlendMode.Multiply,
-        });
-      }
-    });
+    addAnnotation({ kind: "highlight", marks });
     return true;
   }
   function placement(event) {
@@ -398,7 +406,10 @@ function App() {
   function addNote(event) {
     const element = event.target.closest(".page");
     if (!element || mode !== "Add note" || !note.trim() || busy) return;
-    change((pdf) => drawNote(pdf, note, element, event, reader.point));
+    placeNote(reader.point(element, event.clientX, event.clientY));
+  }
+  function placeNote(point) {
+    addAnnotation({ kind: "note", text: note, point });
   }
   function save() {
     if (data.passwordProtected) {
@@ -428,6 +439,7 @@ function App() {
         busy ||
         settings ||
         toolbox ||
+        review ||
         protection ||
         e.defaultPrevented ||
         e.isComposing ||
@@ -459,6 +471,7 @@ function App() {
         r: () => choose("Read"),
         n: () => choose("Add note"),
         h: () => choose("Highlight"),
+        a: openAnnotations,
         arrowleft: () => go(page - 1),
         arrowright: () => go(page + 1),
         home: () => go(1),
@@ -641,6 +654,16 @@ function App() {
                 </button>
               ))}
               <button
+                className="annotation-tool"
+                aria-label="Annotations"
+                aria-haspopup="dialog"
+                title="Annotations (A)"
+                onClick={openAnnotations}
+              >
+                <MessageSquareText />
+                <span>Annotations</span>
+              </button>
+              <button
                 className="all-tools"
                 aria-haspopup="dialog"
                 onClick={() => {
@@ -723,18 +746,13 @@ function App() {
           </button>
         </div>
         {mode === "Add note" && (
-          <div className="note">
-            <label>
-              Note text
-              <input
-                autoFocus
-                aria-label="Note text"
-                value={note}
-                onFocus={(e) => e.target.select()}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-          </div>
+          <NoteBar
+            key={page}
+            text={note}
+            setText={setNote}
+            reader={reader}
+            place={placeNote}
+          />
         )}
         {search && (
           <div className="find" role="search">
@@ -889,7 +907,7 @@ function App() {
             : asset
               ? "Tap to place. Select Read to cancel."
               : mode === "Add note"
-                ? "Click the page to place your note."
+                ? "Click the page or use Position."
                 : "Drag over text or select it and tap Highlight."}
         </span>
         <div className="pagination">
@@ -914,6 +932,14 @@ function App() {
           </button>
         </div>
       </footer>
+      {review && !data.readOnly && (
+        <AnnotationDialog
+          bytes={list[i]}
+          onClose={() => setReview(false)}
+          go={go}
+          apply={applyBytes}
+        />
+      )}
       {toolbox && !data.readOnly && (
         <Toolbox
           bytes={list[i]}

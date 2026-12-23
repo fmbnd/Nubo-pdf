@@ -24,7 +24,7 @@ The [README](README.md) lists what works today. The proposals below include both
 
 For page organization, pdf-lib owns page structure, links, resources and serialization. Nubo reopens selections for structural checks. Independent tests use MuPDF for rendering, pypdf for object inspection and qpdf for syntax. PDF.js handles browser display, PDFium handles supported content changes and verifies password exports, and LibPDF writes password-protected files.
 
-Before releasing 0.4, extend the [generator checks](docs/phase-3-review.md#test-other-pdf-generators) to native Microsoft Word, Apple Quartz, InDesign and scanner output. Check missing fonts, page boundaries, rotation, annotations, labels, image masks and hidden layers. A refused operation must leave the current document intact. Prioritize keyboard placement of notes, editable standard annotations, Portuguese and the remaining cross-browser reading tests in the next iteration.
+Before releasing 0.4, extend the [generator checks](docs/phase-3-review.md#test-other-pdf-generators) to native Microsoft Word, Apple Quartz, InDesign and scanner output. Check missing fonts, page boundaries, rotation, annotations, labels, image masks and hidden layers. A refused operation must leave the current document intact. The preview supports keyboard placement and standard notes and highlights. Check printing, assistive technology and compatibility with Acrobat Reader and Preview. Broader font coverage, Portuguese and the remaining cross-browser reading tests are next.
 
 **Proposed feature · Share safely.** Create a separate copy for external review. Let the user select text and image regions for permanent removal, inspect metadata, attachments, layers and comments, then review a summary of proposed changes before export. Preserve the original and keep all processing local.
 
@@ -61,7 +61,7 @@ The [0.3 release notes](docs/release-0.3.md) report the tested scope. Continue c
 | --- | --- | --- |
 | The [PDF.js FAQ](https://github.com/mozilla/pdf.js/wiki/Frequently-Asked-Questions) explains the memory cost of rendering many pages. Our undo history also stores full copies. | Render visible pages, cap the cache, and store editing operations in the history. | Measure time to first page and memory use for 10, 100, and 500 pages. Compare memory before and after 15 edits. |
 | Scanned pages without a text layer cannot be searched. | Offer on-device optical character recognition (OCR) with Portuguese language support and side-by-side review. | Compare the extracted text with a verified transcript. Include accents, dates, and amounts. |
-| Notes may shift when other readers display rotated pages. | Use PDF coordinates. Offer standard annotations and an option to embed marks in the page content. | Compare note positions in Acrobat Reader, Preview, and Firefox at 0°, 90°, 180°, and 270°. |
+| Notes may shift when other readers display rotated pages. | Use PDF coordinates and appearance streams for standard annotations. Evaluate an optional flattened export for print workflows. | Compare note positions in Acrobat Reader, Preview, and Firefox at 0°, 90°, 180°, and 270°. |
 
 ## P2 · Support specialized editing
 

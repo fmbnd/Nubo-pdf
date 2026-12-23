@@ -131,6 +131,9 @@ export default function ReaderSettings({
           ["Previous / next page", "← / →"],
           ["Zoom in / out / reset", "Ctrl + / − / 0"],
           ["Read / note / highlight", "R / N / H"],
+          ["Position a note", "Enter, arrows, Enter"],
+          ["Fine adjustment", "Shift + arrows"],
+          ["Manage annotations", "A"],
           ["Undo / redo", "Ctrl Z / Ctrl Shift Z"],
           ["Close tool", "Esc"],
         ].map(([label, keys]) => (
