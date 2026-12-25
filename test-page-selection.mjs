@@ -236,13 +236,17 @@ export async function testTaggedReport(browser) {
     assert.ok(source.catalog.has(key("StructTreeRoot")));
     assert.ok(source.catalog.has(key("Outlines")));
     assert.equal(source.getPage(0).node.Annots().size(), 2);
-    const removed = source.getPage(1);
+    const omitted = source.getPage(1).node.Contents().getContents();
     const deleted = await deletePage(input, 1);
     const extracted = (await organize(input, 1, "extract", "1,3")).bytes;
     for (const data of [deleted, extracted]) {
       const pdf = await PDFDocument.load(data);
       assert.equal(pdf.getPageCount(), 2);
-      assert.equal(pdf.context.lookup(removed.ref), undefined);
+      // Object numbers are local to each output. Compare the omitted
+      // stream itself instead of assuming its old number is never reused.
+      for (const [, item] of pdf.context.enumerateIndirectObjects())
+        if (item instanceof PDFRawStream)
+          assert.notDeepEqual(item.getContents(), omitted);
       assert.ok(!pdf.catalog.has(key("StructTreeRoot")));
       assert.equal(pdf.getPage(0).node.Annots().size(), 1);
       const outlines = pdf.catalog.lookup(key("Outlines"));

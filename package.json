@@ -1,6 +1,6 @@
 {
   "name": "nubo-pdf",
-  "version": "0.4.0-rc.1",
+  "version": "0.4.0-rc.2",
   "description": "Read, annotate, and export PDFs in your browser without uploading your files.",
   "keywords": [],
   "author": "",
@@ -16,6 +16,7 @@
     "@tesseract.js-data/por": "1.0.0",
     "age-encryption": "0.4.0",
     "lucide-react": "^1.94.0",
+    "pako": "2.2.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

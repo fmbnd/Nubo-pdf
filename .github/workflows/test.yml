@@ -5,8 +5,8 @@ permissions:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
-        # Keep macOS coverage on Intel while hosted arm64 capacity is limited.
         os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
@@ -16,8 +16,19 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npx playwright install chromium
-      - run: npm run build
       - run: npm test
+      - uses: actions/setup-python@v5
+        if: runner.os == 'macOS'
+        with:
+          python-version: '3.12'
+      - name: Check desktop Safari on the hosted Mac
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: |
+          sudo /usr/bin/safaridriver --enable
+          python3 -m venv "$RUNNER_TEMP/safari"
+          "$RUNNER_TEMP/safari/bin/python" -m pip install selenium==4.55.0
+          "$RUNNER_TEMP/safari/bin/python" scripts/check-safari.py
   compatibility:
     strategy:
       fail-fast: false
@@ -48,7 +59,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-liberation poppler-utils qpdf
-          python -m pip install python-docx Pillow pypdf PyMuPDF reportlab
+          python -m pip install python-docx Pillow pypdf PyMuPDF reportlab pikepdf==10.17.0
       - run: python scripts/check-page-selection.py
+      - run: python scripts/check-selection-compat.py
       - run: python scripts/check-page-rendering.py
       - run: python scripts/check-annotations.py

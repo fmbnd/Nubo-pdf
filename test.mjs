@@ -1,3 +1,4 @@
+import { testSelectionCompat } from "./test-selection-compat.mjs";
 import { testSharedResources } from "./test-shared-resources.mjs";
 import { testAnnotations } from "./test-annotations.mjs";
 import { testPageGraphics } from "./test-page-graphics.mjs";
@@ -22,6 +23,7 @@ assert.deepEqual(nextHistory([unit, big], 0, unit), [unit, unit]);
 await testPageSelection();
 await testPageGraphics();
 await testSharedResources();
+await testSelectionCompat();
 await testAnnotations();
 const server = await preview({ preview: { port: 5278, strictPort: true } });
 let browser;

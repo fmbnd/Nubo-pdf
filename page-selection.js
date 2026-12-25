@@ -1,8 +1,12 @@
 import {
   PDFArray,
+  PDFContext,
   PDFDict,
   PDFDocument,
   PDFName,
+  PDFNull,
+  PDFRef,
+  PDFStreamWriter,
   PDFPageLeaf,
   PDFPageTree,
   PDFStream,
@@ -80,7 +84,7 @@ function removedObjects(pages, context) {
   return removed;
 }
 
-function pruneObjects(pdf, retained, removed, checkGraphic) {
+function verifySelection(pdf, retained, removed, checkGraphic) {
   const { context, catalog } = pdf;
   // The structure tree can carry omitted text and cross-page backreferences.
   // Removing it is disclosed before both operations. Retain visible content.
@@ -109,8 +113,69 @@ function pruneObjects(pdf, retained, removed, checkGraphic) {
         "A field, shared content stream or unsupported reference still uses an omitted page. No change was made. Try an unsigned copy without interactive fields or cross-page references.",
       );
   }
-  for (const [ref] of context.enumerateIndirectObjects())
-    if (!live.has(ref)) context.delete(ref);
+  return live;
+}
+
+// A one-page selection may have only a few objects with numbers in the
+// thousands. Write a dense cross-reference table for readers that reject
+// sparse files. Only renumber the graph that passed the removal checks.
+// The private editing document is consumed here, before serialization.
+async function writeSelection(context, live, pages) {
+  const output = PDFContext.create();
+  const refs = new Map();
+  for (const [ref, obj] of context.enumerateIndirectObjects()) {
+    if (live.has(ref)) refs.set(ref, output.register(obj));
+  }
+
+  // A dangling reference means null in a PDF. Never let an old number
+  // silently start pointing to a different object in the new document.
+  const remap = (value) =>
+    value instanceof PDFRef ? (refs.get(value) ?? PDFNull) : value;
+  for (const item of live) {
+    if (item instanceof PDFDict) {
+      for (const [name, value] of item.entries())
+        if (value instanceof PDFRef) item.set(name, remap(value));
+    } else if (item instanceof PDFArray) {
+      for (let i = 0; i < item.size(); i++)
+        if (item.get(i) instanceof PDFRef) item.set(i, remap(item.get(i)));
+    } else if (
+      item instanceof PDFRef &&
+      context.lookup(item) instanceof PDFRef
+    ) {
+      output.assign(refs.get(item), remap(context.lookup(item)));
+    }
+  }
+  for (const [name, value] of Object.entries(context.trailerInfo))
+    output.trailerInfo[name] = remap(value);
+
+  const expected = pages.map((page) => refs.get(page.ref));
+  const bytes = await PDFStreamWriter.forContext(
+    output,
+    50,
+  ).serializeToBuffer();
+  const check = await PDFDocument.load(bytes, {
+    updateMetadata: false,
+    throwOnInvalidObject: true,
+  });
+  const leaves = check.getPages();
+  const reachable = walk(
+    check.context,
+    Object.values(check.context.trailerInfo),
+  );
+  const stored = check.context.enumerateIndirectObjects();
+  if (
+    leaves.length !== expected.length ||
+    leaves.some((p, i) => p.ref !== expected[i]) ||
+    stored.length !== refs.size ||
+    stored.some(
+      ([ref], i) => !reachable.has(ref) || ref.objectNumber !== i + 1,
+    ) ||
+    [...reachable].some(
+      (obj) => obj instanceof PDFRef && !check.context.lookup(obj),
+    )
+  )
+    throw Error("Could not verify the selected pages. No change was made.");
+  return bytes;
 }
 
 async function saveSelection(pdf, pages, excluded, extracting) {
@@ -134,26 +199,13 @@ async function saveSelection(pdf, pages, excluded, extracting) {
   );
   installPageTree(pdf, pages, extracting);
   const checkGraphic = trimPageGraphics(pdf, pages, originalNumbers);
-  pruneObjects(pdf, new Set(pages.map((p) => p.node)), removed, checkGraphic);
-  const bytes = await pdf.save({
-    updateFieldAppearances: false,
-    addDefaultPage: false,
-  });
-  const check = await PDFDocument.load(bytes, {
-    updateMetadata: false,
-    throwOnInvalidObject: true,
-  });
-  const leaves = check.getPages();
-  const live = walk(check.context, Object.values(check.context.trailerInfo));
-  if (
-    leaves.length !== pages.length ||
-    leaves.some((p, i) => p.ref !== pages[i].ref) ||
-    check.context
-      .enumerateIndirectObjects()
-      .some(([ref]) => !live.has(ref) || removed.has(ref))
-  )
-    throw Error("Could not verify the selected pages. No change was made.");
-  return bytes;
+  const live = verifySelection(
+    pdf,
+    new Set(pages.map((p) => p.node)),
+    removed,
+    checkGraphic,
+  );
+  return writeSelection(pdf.context, live, pages);
 }
 
 export async function deletePage(bytes, index) {

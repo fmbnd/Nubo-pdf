@@ -8,6 +8,8 @@ import {
   PDFStream,
 } from "pdf-lib";
 
+import { preserveStreamLengths } from "./stream-lengths.js";
+
 const key = PDFName.of;
 const signature = key("Sig");
 const timestamp = key("DocTimeStamp");
@@ -90,5 +92,6 @@ export async function documentAccess(bytes, passwordProvided = false) {
 export async function loadEditable(bytes) {
   const pdf = await PDFDocument.load(bytes, loadOptions);
   requireUnsigned(pdf);
+  await preserveStreamLengths(pdf.context, bytes);
   return pdf;
 }

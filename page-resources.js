@@ -8,6 +8,8 @@ import {
   decodePDFRawStream,
 } from "pdf-lib";
 
+import { skipInlineImage } from "./inline-image.js";
+
 const key = PDFName.of;
 const categories = ["XObject", "Pattern", "Properties", "Shading", "ExtGState"];
 const operators = new Set(Object.values(PDFOperatorNames));
@@ -39,7 +41,7 @@ function pageError(number, reason) {
 // Read drawing instructions, never search strings, comments or binary data
 // for names. The last operand of SCN/scn is a name only for pattern colors.
 // BDC and DP can carry an inline dictionary instead of a named property list.
-function* references(bytes, context) {
+function* references(bytes, context, charge) {
   const parser = PDFObjectParser.forBytes(bytes, context);
   const input = parser.bytes;
   let first,
@@ -66,10 +68,19 @@ function* references(bytes, context) {
       if (op.length > 16) unsupported();
     }
     if (!operators.has(op)) unsupported();
-    if (["BI", "ID", "EI"].includes(op))
-      unsupported(
-        "Inline images mixed with named resources are not supported.",
-      );
+    if (op === "BI") {
+      if (count) unsupported();
+      try {
+        skipInlineImage(parser, bytes, charge);
+      } catch (error) {
+        if (error instanceof GraphicsError) throw error;
+        unsupported(
+          "An inline image uses an unsupported filter or has an unclear boundary.",
+        );
+      }
+      continue;
+    }
+    if (op === "ID" || op === "EI") unsupported();
     if (singleName.has(op)) {
       if (count !== 1 || !(last instanceof PDFName)) unsupported();
       yield [singleName.get(op), last];
@@ -97,6 +108,14 @@ export function trimPageGraphics(pdf, pages, numbers) {
   let pageNumber,
     remaining = limit;
 
+  function charge(size) {
+    remaining -= size;
+    if (remaining < 0)
+      unsupported(
+        "The selection exceeds the 64 MiB limit for decoded drawing instructions and inline images. Try fewer pages.",
+      );
+  }
+
   function drawingBytes(contents) {
     const parts = [];
     let size = 0;
@@ -116,11 +135,7 @@ export function trimPageGraphics(pdf, pages, numbers) {
       for (;;) {
         const part = decoder.getBytes(16384);
         if (!part.length) break;
-        remaining -= part.length;
-        if (remaining < 0)
-          unsupported(
-            "The selection exceeds the 64 MiB limit for decoded drawing instructions. Try fewer pages.",
-          );
+        charge(part.length);
         size += part.length;
         parts.push(part);
       }
@@ -201,7 +216,11 @@ export function trimPageGraphics(pdf, pages, numbers) {
 
   function scan(contents, scope) {
     if (!contents) return;
-    for (const [type, name] of references(drawingBytes(contents), context)) {
+    for (const [type, name] of references(
+      drawingBytes(contents),
+      context,
+      charge,
+    )) {
       const table = scope.get(type);
       if (!table?.source.has(name))
         unsupported("A named " + type + " resource is missing.");
@@ -219,7 +238,7 @@ export function trimPageGraphics(pdf, pages, numbers) {
     const scope = new Map();
     for (const type of categories) {
       const source = resources.lookupMaybe(key(type), PDFDict);
-      if (!source) continue;
+      if (!source || !source.keys().length) continue;
       scope.set(type, { source, selected: context.obj({}) });
       if (!inspected.has(source)) {
         inspected.add(source);

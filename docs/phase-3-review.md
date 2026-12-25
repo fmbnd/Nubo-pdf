@@ -5,7 +5,7 @@ Nubo PDF is an open-source browser reader and editor for people who want to work
 ## Pick a version
 
 - [Public 0.3 editor](https://nubo-pdf.boundlessllama6.chatgpt.site/editor.html) and [pinned release](https://github.com/fmbnd/Nubo-pdf/tree/v0.3.0) include the Phase 2 tools and experimental hybrid protection.
-- [Phase 3 source](https://github.com/fmbnd/Nubo-pdf/tree/phase-3) adds a password option, read-only handling for detected signatures, page cleanup and limited metadata cleanup. Use this branch for the following checks. See the [first release candidate](release-0.4-rc.1.md) for the scope and remaining manual checks.
+- [Phase 3 source](https://github.com/fmbnd/Nubo-pdf/tree/phase-3) adds a password option, read-only handling for detected signatures, page cleanup and limited metadata cleanup. Use this branch for the following checks. See the [second release candidate](release-0.4-rc.2.md) for the scope and remaining manual checks.
 
 Use only synthetic files, disposable keys and fresh test passwords. Keep private keys, passwords and personal documents out of chats, bug reports and commits.
 
@@ -94,7 +94,18 @@ The [graphics fixtures](../test-page-graphics.mjs) cover nested forms, multiple 
 - From each of **Annotations**, **Tools**, **Protect** and **Reader settings**, press Escape and check that focus returns to the opening control. Repeat with the close button. Focus **Find**, press A, then Escape. Focus should return to **Find**.
 - Confirm the extraction warning mentions loss of PDF/A compliance and accessibility structure. Export an annotated document after **Clear properties**. Check the notice that comments and dates remain in the file.
 - Run [shared resource checks](../test-shared-resources.mjs) with `npm test`. The fixtures include nested property lists, a stamp, unused patterns and shadings, missing names, duplicate labels and a selection exceeding 64 MiB of decoded instructions. Confirm that errors identify the original page when possible.
-- CI uses Chromium on Linux, Windows and Intel macOS 15, plus Firefox and WebKit on Linux. The Intel job replaces the unavailable hosted ARM runner for this preview. A WebKit run does not cover Safari on a Mac. For separate local Firefox and WebKit processes, run `npm run build` once, then `node test-compat.mjs firefox` and `node test-compat.mjs webkit`. They default to ports 5308 and 5309.
+- CI uses Chromium on Linux, Windows and Intel macOS 15, plus Firefox and WebKit on Linux. After the Chromium suite the hosted Mac runs [a desktop Safari smoke test](../scripts/check-safari.py) using Apple’s SafariDriver. Check the Safari step in the exact candidate run. For separate local Firefox and WebKit processes, run `npm run build` once, then `node test-compat.mjs firefox` and `node test-compat.mjs webkit`. They default to ports 5308 and 5309.
+
+## Check selection compatibility with libqpdf 12
+
+Use Python 3.12 with the dependencies above. The CI wheel for Linux includes libqpdf 12.4.2. The script prints the loaded version and requires major version 12 or later.
+
+```sh
+.venv/bin/python -m pip install pikepdf==10.17.0
+.venv/bin/python scripts/check-selection-compat.py
+```
+
+The [fixtures](../test-selection-compat.mjs) exercise a large gap in the object table, a compressed stream ending in a carriage return, and inline images whose pixels include a false end marker. Both the raw and Flate versions must keep the drawing instructions after the real image. The checks reopen output with recovery disabled, compare pixels, and verify the compact object table.
 
 ## Evidence and limits
 
