@@ -5,7 +5,7 @@ Nubo PDF is an open-source browser reader and editor for people who want to work
 ## Pick a version
 
 - [Public 0.3 editor](https://nubo-pdf.boundlessllama6.chatgpt.site/editor.html) and [pinned release](https://github.com/fmbnd/Nubo-pdf/tree/v0.3.0) include the Phase 2 tools and experimental hybrid protection.
-- [Phase 3 source](https://github.com/fmbnd/Nubo-pdf/tree/phase-3) adds a password option, read-only handling for detected signatures, page cleanup and limited metadata cleanup. Use this branch for the following checks. See the [second release candidate](release-0.4-rc.2.md) for the scope and remaining manual checks.
+- [Phase 3 source](https://github.com/fmbnd/Nubo-pdf/tree/phase-3) adds a password option, read-only handling for detected signatures, page cleanup and limited metadata cleanup. Use this branch for the following checks. See the [third release candidate](release-0.4-rc.3.md) for the scope and remaining manual checks.
 
 Use only synthetic files, disposable keys and fresh test passwords. Keep private keys, passwords and personal documents out of chats, bug reports and commits.
 
@@ -94,7 +94,7 @@ The [graphics fixtures](../test-page-graphics.mjs) cover nested forms, multiple 
 - From each of **Annotations**, **Tools**, **Protect** and **Reader settings**, press Escape and check that focus returns to the opening control. Repeat with the close button. Focus **Find**, press A, then Escape. Focus should return to **Find**.
 - Confirm the extraction warning mentions loss of PDF/A compliance and accessibility structure. Export an annotated document after **Clear properties**. Check the notice that comments and dates remain in the file.
 - Run [shared resource checks](../test-shared-resources.mjs) with `npm test`. The fixtures include nested property lists, a stamp, unused patterns and shadings, missing names, duplicate labels and a selection exceeding 64 MiB of decoded instructions. Confirm that errors identify the original page when possible.
-- CI uses Chromium on Linux, Windows and Intel macOS 15, plus Firefox and WebKit on Linux. After the Chromium suite the hosted Mac runs [a desktop Safari smoke test](../scripts/check-safari.py) using Apple’s SafariDriver. Check the Safari step in the exact candidate run. For separate local Firefox and WebKit processes, run `npm run build` once, then `node test-compat.mjs firefox` and `node test-compat.mjs webkit`. They default to ports 5308 and 5309.
+- CI uses Chromium on Linux, Windows and Intel macOS 15, plus Firefox and WebKit on Linux. After the Chromium suite the hosted Mac runs [a desktop Safari smoke test](../scripts/check-safari.py) using Apple’s SafariDriver. Check the Safari step in the exact candidate run for import, note editing, export, reopening and the [Apple PDFKit round trip](../scripts/check-pdfkit.swift). For separate local Firefox and WebKit processes, run `npm run build` once, then `node test-compat.mjs firefox` and `node test-compat.mjs webkit`. They default to ports 5308 and 5309.
 
 ## Check selection compatibility with libqpdf 12
 
@@ -114,3 +114,19 @@ The [safety tests](../test-safety.mjs) exercise the current password writer with
 ## Remaining work
 
 Secure redaction, metadata beyond the document properties, digital signature verification, key management improvements and independent security review remain open. See [the roadmap](../PRODUCT.md).
+
+## Check a hosting origin
+
+From a clean checkout of the exact deployed revision with Node.js 24, run these commands. The first check starts and stops a local preview. Replace the example origin in the last command with the actual HTTPS deployment root, including the trailing slash.
+
+```sh
+npm ci
+npx playwright install chromium
+npm run build
+node scripts/check-host.mjs
+node scripts/check-host.mjs https://example.org/
+```
+
+The [script](../scripts/check-host.mjs) opens the built-in guide in a fresh Chromium profile. It compares both HTML responses, headers from `dist/_headers`, scripts, the service worker and cached JavaScript against this build. It flags observed cross-origin or non-GET requests, Set-Cookie headers and stored cookies. It then takes the browser offline, reloads the editor and advances to page 2. No personal document is needed.
+
+Investigate every difference, including redirects and host modifications. A different version will fail the comparison. A pass describes only this visit and cannot rule out server logging or different behavior for other visitors. Inspect the final deployment separately after any hosting change.

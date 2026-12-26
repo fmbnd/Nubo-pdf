@@ -13,6 +13,8 @@ node scripts/make-annotation-sample.mjs ../Nubo-annotations.pdf
 
 The [automated check](../scripts/check-annotations.py) verifies both contents, print flags, normal appearances, placement and visible pixels. It cannot verify a printer driver or what a desktop application will allow a user to edit.
 
+On the hosted Mac, the [Safari test](../scripts/check-safari.py) supplies a File to the editor input, changes the note, captures the PDF at the download boundary, checks it with pypdf and reopens it in Safari. The [PDFKit test](../scripts/check-pdfkit.swift) edits both annotations and checks their contents and print flags after saving and reopening. The operating system file dialogs, Preview and Acrobat Reader interfaces, and paper output remain outside this automated coverage.
+
 ## Check each application
 
 Use a fresh copy for Acrobat Reader and another for Apple Preview. Record the exact build, operating system, printer and print settings. Keep the test local and turn off any cloud save option.

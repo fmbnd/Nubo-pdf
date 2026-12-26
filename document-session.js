@@ -8,7 +8,7 @@ import {
   PDFStream,
 } from "pdf-lib";
 
-import { preserveStreamLengths } from "./stream-lengths.js";
+import { preserveStreamLengths, StreamLengthError } from "./stream-lengths.js";
 
 const key = PDFName.of;
 const signature = key("Sig");
@@ -58,9 +58,11 @@ export function containsSignature(pdf) {
   );
 }
 
+class SignatureDetected extends Error {}
+
 export function requireUnsigned(pdf) {
   if (containsSignature(pdf))
-    throw Error(
+    throw new SignatureDetected(
       "This PDF may contain signatures. Choose an unsigned original.",
     );
 }
@@ -75,15 +77,22 @@ export async function documentAccess(bytes, passwordProvided = false) {
       reason: "Password protected",
     };
   try {
-    const pdf = await PDFDocument.load(bytes, loadOptions);
-    if (containsSignature(pdf))
+    await loadEditable(bytes);
+    return { readOnly: false };
+  } catch (error) {
+    if (error instanceof SignatureDetected)
       return {
         readOnly: true,
         signatureDetected: true,
         reason: "Signature detected",
       };
-    return { readOnly: false };
-  } catch {
+    if (error instanceof StreamLengthError)
+      return {
+        readOnly: true,
+        reason: "Invalid stream length",
+        explanation:
+          "Nubo cannot verify part of this PDF. You can read it and save an unchanged copy. To edit, open a fresh export from the original application.",
+      };
     return { readOnly: true, reason: "Inspection unavailable" };
   }
 }

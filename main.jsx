@@ -639,7 +639,8 @@ function App() {
               title={
                 data.signatureDetected
                   ? "Nubo has not verified this signature. Saving a copy preserves the original PDF bytes."
-                  : "Editing is disabled for this document."
+                  : (data.explanation ??
+                    "Editing is disabled for this document.")
               }
             >
               <LockKeyhole />

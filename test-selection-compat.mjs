@@ -8,6 +8,7 @@ import {
   PDFNull,
   decodePDFRawStream,
 } from "pdf-lib";
+import { documentAccess } from "./document-session.js";
 import { organize } from "./document-edits.js";
 import { deletePage } from "./page-selection.js";
 
@@ -101,10 +102,15 @@ export async function testSelectionCompat() {
       payload,
     );
   }
-  await assert.rejects(
-    extract((await indirectLengthFixture(2)).data),
-    /stream length/,
-  );
+  const damaged = (await indirectLengthFixture(2)).data;
+  assert.equal((await documentAccess(data)).readOnly, false);
+  const access = await documentAccess(damaged);
+  assert.ok(access.readOnly);
+  assert.equal(access.reason, "Invalid stream length");
+  assert.equal((await documentAccess(damaged, true)).passwordProtected, true);
+  await assert.rejects(extract(damaged), /stream length/);
+  await assert.rejects(deletePage(damaged, 1), /stream length/);
+  await assert.rejects(organize(damaged, 1, "move", "2"), /stream length/);
 
   for (const kind of ["raw", "flate"]) {
     const bytes = await selectionFixture(kind, kind === "flate");

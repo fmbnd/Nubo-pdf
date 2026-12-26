@@ -1,5 +1,6 @@
 import { annotate, listAnnotations } from "./annotations.js";
 import { graphics, checkImages } from "./test-page-graphics.mjs";
+import { indirectLengthFixture } from "./test-selection-compat.mjs";
 import { linkedPages, checkSelected } from "./test-page-selection.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -186,6 +187,27 @@ export async function testSafety(browser, url) {
     console.log(
       "Dialog focus returns after keyboard shortcuts, Escape and close buttons",
     );
+    const damaged = Buffer.from((await indirectLengthFixture(2)).data);
+    await open("Damaged.pdf", damaged);
+    await page.getByText("Invalid stream length · Read only").waitFor();
+    assert.ok(await btn("Protect").isDisabled());
+    for (const name of ["Tools", "Annotations", "Add note", "Delete page"])
+      assert.equal(await btn(name).count(), 0);
+    for (const shortcut of ["a", "n", "h"]) await page.keyboard.press(shortcut);
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    assert.equal(await page.getByLabel("Note text").count(), 0);
+    await btn("Reader settings").click();
+    await page.getByText("Drafts are disabled for read-only files.").waitFor();
+    await btn("Close settings").click();
+    assert.deepEqual(await copy("Save copy"), damaged);
+    const intact = Buffer.from((await indirectLengthFixture()).data);
+    await open("Intact.pdf", intact);
+    await btn("Tools").waitFor();
+    assert.ok(await btn("Protect").isEnabled());
+    console.log(
+      "Unverified stream lengths open read-only and preserve the original bytes",
+    );
+
     await open("Signed.pdf", bytes);
     await page.getByText("Signature detected · Read only").waitFor();
     assert.ok(await btn("Protect").isDisabled());

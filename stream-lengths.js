@@ -2,6 +2,12 @@ import { PDFName, PDFParser, PDFRawStream, PDFRef, ParseSpeeds } from "pdf-lib";
 
 const lengthKey = PDFName.of("Length");
 
+export class StreamLengthError extends Error {
+  constructor() {
+    super("A PDF stream length could not be verified. No change was made.");
+  }
+}
+
 // pdf-lib 1.17.1 reads an indirect /Length by scanning to endstream. Its
 // fallback can consume the final CR or LF of the payload as a separator.
 // Only if a length disagrees, capture the exact input range in a second
@@ -39,17 +45,12 @@ export async function preserveStreamLengths(context, input) {
     const expected = stream.dict.lookup(lengthKey)?.asNumber?.();
     const actual = stream.getContentsSize();
     if (actual === expected) continue;
-    const fail = () => {
-      throw Error(
-        "A PDF stream length could not be verified. No change was made.",
-      );
-    };
     if (
       !Number.isSafeInteger(expected) ||
       expected < actual ||
       expected > actual + 2
     )
-      fail();
+      throw new StreamLengthError();
     const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
     if (!parser) {
       parser = new RangeParser(bytes, ParseSpeeds.Slow, true);
@@ -61,10 +62,10 @@ export async function preserveStreamLengths(context, input) {
       range.end - range.start !== actual ||
       range.start + expected > range.marker
     )
-      fail();
+      throw new StreamLengthError();
     const { start, end, marker } = range;
     for (let i = end; i < marker; i++)
-      if (bytes[i] !== 13 && bytes[i] !== 10) fail();
+      if (bytes[i] !== 13 && bytes[i] !== 10) throw new StreamLengthError();
     context.assign(
       ref,
       PDFRawStream.of(stream.dict, bytes.slice(start, start + expected)),
