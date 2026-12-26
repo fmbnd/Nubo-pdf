@@ -94,10 +94,11 @@ def check_round_trip(driver, folder):
     edit = (By.CSS_SELECTOR, 'button[aria-label="Edit note 2 on page 1"]')
     wait.until(conditions.element_to_be_clickable(edit)).click()
     field = wait.until(conditions.visibility_of_element_located(
-        (By.CSS_SELECTOR, 'dialog.annotations input[aria-label="Note text"]')))
+        (By.CSS_SELECTOR, 'dialog.annotations form label input')))
     assert field.get_attribute("value") == "Meet at the café at 9 am."
     field.clear()
     field.send_keys("Reviewed in Safari at 10 am.")
+    assert field.get_attribute("value") == "Reviewed in Safari at 10 am."
     driver.find_element(By.CSS_SELECTOR, 'dialog.annotations button[type="submit"]').click()
     wait.until(conditions.invisibility_of_element_located((By.CSS_SELECTOR, "dialog[open]")))
     output = capture_export(driver)
