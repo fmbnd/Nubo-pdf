@@ -9,3 +9,6 @@ Nubo-public-*.txt
 
 # Optional interoperability test environment
 .venv/
+
+# Generated hosting archives
+host-package/

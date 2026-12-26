@@ -3,7 +3,9 @@
 import { chromium } from "@playwright/test";
 import { readFile, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { gunzipSync } from "node:zlib";
 import { preview } from "vite";
+import { PDFDocument } from "pdf-lib";
 
 const build = (name) => readFile(new URL("../dist/" + name, import.meta.url));
 const headers = (await build("_headers"))
@@ -43,6 +45,11 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
   const context = await browser.newContext();
   const page = await context.newPage();
+  function checkHeaders(file, received) {
+    for (const [name, value] of headers)
+      if (received[name] !== value)
+        fail(file + " missing or different " + name);
+  }
   const checks = [];
   context.on("request", (request) => {
     const url = new URL(request.url());
@@ -71,10 +78,12 @@ try {
         if (response.request().serviceWorker()) return;
         const name = url.pathname.slice(base.pathname.length);
         if (
+          url.search ||
           !url.pathname.startsWith(base.pathname) ||
           !/^(?:[\w-]+\/)*[\w.-]+\.m?js$/.test(name)
         )
           return fail("Unrecognized script URL");
+        checkHeaders(name, response.headers());
         try {
           if (!(await response.body()).equals(await build(name)))
             fail("Script differs from build");
@@ -93,6 +102,7 @@ try {
     !(await worker.body()).equals(await build("sw.js"))
   )
     fail("Service worker differs from build");
+  checkHeaders("sw.js", worker.headers());
   for (const [path, file] of [
     ["", "index.html"],
     ["editor.html", "editor.html"],
@@ -104,9 +114,7 @@ try {
       throw Error("The expected site did not load.");
     if (!(await response.body()).equals(await build(file)))
       fail(file + " differs from build");
-    for (const [name, value] of headers)
-      if (response.headers()[name] !== value)
-        fail(file + " missing or different " + name);
+    checkHeaders(file, response.headers());
     if (await page.locator("script:not([src])").count())
       fail("Unexpected inline script");
     console.log("Checked", file, "and response headers");
@@ -122,33 +130,59 @@ try {
     for (const key of await caches.keys()) {
       const cache = await caches.open(key);
       for (const request of await cache.keys()) {
-        if (!/\.m?js$/.test(new URL(request.url).pathname)) continue;
-        const bytes = await (await cache.match(request)).arrayBuffer();
+        const response = await cache.match(request);
+        const bytes = await response.arrayBuffer();
         const hash = await crypto.subtle.digest("SHA-256", bytes);
-        result.push([request.url, Array.from(new Uint8Array(hash))]);
+        result.push({
+          url: request.url,
+          headers: Object.fromEntries(response.headers),
+          digest: Array.from(new Uint8Array(hash)),
+        });
       }
     }
     return result;
   });
-  const scripts = new Map(
-    cached.map(([url, hash]) => [url, Buffer.from(hash)]),
-  );
+  // Independent inventory of every offline asset, including the OCR
+  // dictionaries and PDFium. A JS-only check would miss those files.
+  const expected = new Map();
+  for (const name of [
+    "index.html",
+    "editor.html",
+    "Guide.pdf",
+    "brand/nubo.svg",
+    "brand/protection.webp",
+    "brand/editor.png",
+  ])
+    expected.set(new URL(name, base).href, name);
   for (const dir of ["assets", "ocr"]) {
     for (const name of await readdir(
       new URL("../dist/" + dir + "/", import.meta.url),
     )) {
-      if (!/\.m?js$/.test(name)) continue;
       const path = dir + "/" + name;
-      const url = new URL(path, base).href;
-      const hash = createHash("sha256")
-        .update(await build(path))
-        .digest();
-      if (!scripts.get(url)?.equals(hash))
-        fail("Cached script missing or different: " + path);
-      scripts.delete(url);
+      expected.set(new URL(path, base).href, path);
     }
   }
-  if (scripts.size) fail("Unexpected cached scripts");
+  for (const { url, headers, digest } of cached) {
+    const path = expected.get(url);
+    if (!path) {
+      fail("Unexpected or duplicate file in the offline cache");
+      continue;
+    }
+    checkHeaders(path, headers);
+    const bytes = await build(path);
+    const matches = (data) =>
+      createHash("sha256").update(data).digest().equals(Buffer.from(digest));
+    // Vite sends the OCR archives with Content-Encoding: gzip. Chromium
+    // exposes decoded bytes in that case. Tesseract accepts both forms.
+    const decodedOCR =
+      path.endsWith(".traineddata.gz") &&
+      headers["content-encoding"] === "gzip";
+    if (!matches(bytes) && !(decodedOCR && matches(gunzipSync(bytes))))
+      fail("Cached file differs from build: " + path);
+    expected.delete(url);
+  }
+  for (const path of expected.values()) fail("Missing offline file: " + path);
+  console.log("Inspected", cached.length, "offline responses and their headers");
   await context.setOffline(true);
   const reload = await page.reload({ waitUntil: "domcontentloaded" });
   if (!reload?.fromServiceWorker())
@@ -156,7 +190,24 @@ try {
   await page.locator("main .textLayer span").first().waitFor();
   await page.getByRole("button", { name: "Next page", exact: true }).click();
   await page.getByRole("main", { name: "Page 2 of 3" }).waitFor();
-  console.log("Guide reopened offline and advanced to page 2");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Rotate page clockwise").click();
+  await page.locator('[aria-label="Undo"]:enabled').waitFor();
+  const download = page.waitForEvent("download");
+  await button("Export PDF").click();
+  const file = await download;
+  const original = await PDFDocument.load(await build("Guide.pdf"));
+  const output = await PDFDocument.load(await readFile(await file.path()));
+  if (
+    file.suggestedFilename() !== "Guide-edited.pdf" ||
+    output.getPageCount() !== original.getPageCount() ||
+    original.getPages().some((source, i) => {
+      const angle = source.getRotation().angle + (i === 1 ? 90 : 0);
+      return output.getPage(i).getRotation().angle !== angle % 360;
+    })
+  )
+    fail("Offline export did not preserve the expected pages and rotation");
+  console.log("Reopened the guide offline and checked the exported PDF");
   if ((await context.cookies()).length) fail("Browser stored cookies");
   await Promise.all(checks);
   if (problems.size) {

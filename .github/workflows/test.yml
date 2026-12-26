@@ -17,9 +17,6 @@ jobs:
       - run: npm ci
       - run: npx playwright install chromium
       - run: npm test
-      - name: Verify local hosting headers and offline assets
-        if: runner.os == 'Linux'
-        run: node scripts/check-host.mjs
       - uses: actions/setup-python@v5
         if: runner.os == 'macOS'
         with:
@@ -32,6 +29,39 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/safari"
           "$RUNNER_TEMP/safari/bin/python" -m pip install selenium==4.55.0 pypdf
           "$RUNNER_TEMP/safari/bin/python" scripts/check-safari.py
+  hosting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install chromium
+      - name: Install HTTPS test tools without starting a system server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libnss3-tools
+          cd "$RUNNER_TEMP"
+          apt-get download caddy
+          dpkg-deb -x caddy_*.deb local
+          echo "$RUNNER_TEMP/local/usr/bin" >> "$GITHUB_PATH"
+      - name: Build and check the static and Caddy packages
+        run: |
+          npm run build
+          node scripts/check-host.mjs
+          python3 scripts/package-host.py
+          (cd host-package && sha256sum -c SHA256SUMS)
+          bash scripts/check-caddy.sh
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/phase-3'
+        with:
+          name: nubo-hosting-${{ github.sha }}
+          path: host-package/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
   compatibility:
     strategy:
       fail-fast: false

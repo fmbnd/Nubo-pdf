@@ -127,6 +127,8 @@ node scripts/check-host.mjs
 node scripts/check-host.mjs https://example.org/
 ```
 
-The [script](../scripts/check-host.mjs) opens the built-in guide in a fresh Chromium profile. It compares both HTML responses, headers from `dist/_headers`, scripts, the service worker and cached JavaScript against this build. It flags observed cross-origin or non-GET requests, Set-Cookie headers and stored cookies. It then takes the browser offline, reloads the editor and advances to page 2. No personal document is needed.
+The [script](../scripts/check-host.mjs) opens the built-in guide in a fresh Chromium profile. It compares both HTML responses, headers from `dist/_headers`, scripts, the service worker and every cached file against this build. The cache check covers PDFium, language data, styles, fonts, images and the guide. For language archives served with gzip content encoding it also accepts the exact decompressed bytes. It flags observed cross-origin or non-GET requests, Set-Cookie headers and stored cookies. It then takes the browser offline, reloads the editor, rotates page 2 and reads the exported PDF to confirm page count and rotation. No personal document is needed.
+
+The [hosting job](../.github/workflows/test.yml) also tests the [Caddy package](../hosting/README.md) over HTTPS on loopback. It verifies private configuration files stay outside the web root and checks the response to POST. It alters a temporary copy of the Portuguese OCR dictionary and requires the hosting check to flag that exact file. The real package stays unchanged.
 
 Investigate every difference, including redirects and host modifications. A different version will fail the comparison. A pass describes only this visit and cannot rule out server logging or different behavior for other visitors. Inspect the final deployment separately after any hosting change.

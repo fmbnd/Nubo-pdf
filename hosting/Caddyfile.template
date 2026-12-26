@@ -1,0 +1,15 @@
+# Run this site on a dedicated HTTPS hostname. Only the public folder is served.
+{$NUBO_HOST} {
+    root * "{$NUBO_ROOT:/srv/nubo/public}"
+
+    header {
+        # BUILD_HEADERS
+        Cache-Control "no-cache"
+        -Server
+    }
+
+    @unsupported not method GET HEAD
+    respond @unsupported 405
+    rewrite /editor /editor.html
+    file_server
+}

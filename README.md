@@ -105,10 +105,12 @@ Use **Protect** over HTTPS or on localhost. The original and earlier copies are 
 
 Run `npm ci` and `npm run build` with Node.js 24. Serve the contents of `dist/` over HTTPS. The site works at the domain root or in a subdirectory such as `/Nubo-pdf/`. The home page is `index.html` and the editor is `editor.html`. Both use relative URLs. No backend is required.
 
+The [hosting guide](hosting/README.md) covers managed static hosting, Caddy with automatic HTTPS and rollback. Run `python3 scripts/package-host.py` after the build to create both ZIPs and `SHA256SUMS` in `host-package/`. On pushes to `phase-3`, the hosting job makes the tested packages available as a GitHub Actions artifact for 14 days. It does not deploy the site.
+
 The production HTML includes a Content Security Policy with `connect-src 'self'`. The preview server and the generated `_headers` file also set response headers for workers, framing, referrers and MIME types. Configure your server explicitly if it ignores `_headers`. Run the [hosting check](docs/phase-3-review.md#check-a-hosting-origin) against the final deployment and inspect any injected scripts. A hosting provider can log visits, set cookies or modify delivered code. Local development with Vite does not enforce the production policy.
 
 - On [Cloudflare Pages](https://developers.cloudflare.com/pages/get-started/git-integration/), connect the repository, use `npm run build` and set the output directory to `dist`. For a manual deployment, [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) accepts a ZIP with `index.html` at its root. Choose Git integration from the start if you want automatic updates.
-- On [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), select GitHub Actions as the publishing source and configure a Pages workflow to build the project and upload `dist/` as the Pages artifact. The existing test workflow only checks the build.
+- On [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), select GitHub Actions as the publishing source and configure a Pages workflow to build the project and upload `dist/` as the Pages artifact. GitHub Pages does not apply custom `_headers` rules. A deployment needs a host that sends the required response headers to pass the hosting check.
 
 ## Roadmap
 
