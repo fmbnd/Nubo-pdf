@@ -7,6 +7,7 @@ import {
   TextCursorInput,
   FilePenLine,
   Signature,
+  FileSignature,
   ImagePlus,
   FileImage,
   ScanText,
@@ -24,13 +25,19 @@ import {
 
 import "./toolbox.css";
 import ObjectEditor from "./ObjectEditor";
+import DigitalSignatures from "./DigitalSignatures";
 import ScanEditor from "./ScanEditor";
 import { clearProperties } from "./metadata";
 
 const tools = {
   text: [TextCursorInput, "Edit text", "Replace a line on this page"],
   form: [FilePenLine, "Fill forms", "Update PDF fields"],
-  sign: [Signature, "Sign", "Draw a handwritten signature"],
+  sign: [Signature, "Sign", "Draw, type or import a visual mark"],
+  certificates: [
+    FileSignature,
+    "Digital signatures",
+    "Request signatures or sign with a certificate",
+  ],
   image: [ImagePlus, "Add image", "Place a PNG or JPEG"],
   existing: [FileImage, "Edit image", "Move or replace an existing image"],
   pages: [Layers, "Organize pages", "Move, merge or extract pages"],
@@ -123,7 +130,38 @@ function SignaturePad({ onDraw }) {
   );
 }
 
-function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
+function typedSignature(text) {
+  const value = text.trim();
+  if (!value) return null;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  const font = "italic 90px Georgia, serif";
+  ctx.font = font;
+  const width = ctx.measureText(value).width;
+  if (!width) return null;
+  canvas.width = Math.ceil(width) + 80;
+  canvas.height = 148;
+  ctx.font = font;
+  ctx.fillStyle = "#12315e";
+  ctx.fillText(value, 40, 104);
+  return { url: canvas.toDataURL(), ratio: canvas.height / canvas.width };
+}
+
+function Tool({
+  kind,
+  bytes,
+  page,
+  doc,
+  unlocked,
+  apply,
+  place,
+  register,
+  filename,
+  pendingSignatures,
+  certificates,
+}) {
+  const [method, setMethod] = useState("Draw");
+  const [typed, setTyped] = useState("");
   const [pending, setPending] = useState(kind === "form");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -171,6 +209,11 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
   }
   return (
     <div className="tool-body" aria-busy={pending}>
+      {kind === "certificates" && (
+        <DigitalSignatures
+          {...{ bytes, doc, page, filename, unlocked, pendingSignatures }}
+        />
+      )}
       {(kind === "text" || kind === "existing") && (
         <ObjectEditor
           kind={kind === "text" ? "text" : "image"}
@@ -242,8 +285,61 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
       )}
       {(kind === "sign" || kind === "image") && (
         <>
-          {kind === "sign" ? (
+          {kind === "sign" && (
+            <>
+              <p>
+                A visual mark does not create a certificate signature.{" "}
+                <button className="text-button" onClick={certificates}>
+                  Use digital signatures
+                </button>
+              </p>
+              <div
+                className="protect-switch"
+                role="group"
+                aria-label="Signature style"
+              >
+                {["Draw", "Type", "Image"].map((m) => (
+                  <button
+                    key={m}
+                    disabled={pending}
+                    aria-pressed={method === m}
+                    onClick={() => {
+                      if (method === m) return;
+                      setMethod(m);
+                      setAsset(null);
+                      setTyped("");
+                      setError("");
+                    }}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {kind === "sign" && method === "Draw" ? (
             <SignaturePad onDraw={setAsset} />
+          ) : kind === "sign" && method === "Type" ? (
+            <>
+              <label>
+                Type your name
+                <input
+                  value={typed}
+                  maxLength={70}
+                  onChange={(e) => {
+                    setTyped(e.target.value);
+                    setAsset(typedSignature(e.target.value));
+                  }}
+                />
+              </label>
+              {asset && (
+                <img
+                  className="asset-preview ink-preview"
+                  src={asset.url}
+                  alt="Typed signature preview"
+                />
+              )}
+            </>
           ) : (
             <>
               <label>
@@ -476,7 +572,9 @@ function Tool({ kind, bytes, page, doc, unlocked, apply, place, register }) {
 }
 
 export default function Toolbox({ onClose, ...props }) {
-  const [kind, setKind] = useState(null);
+  const [kind, setKind] = useState(
+    props.pendingSignatures ? "certificates" : null,
+  );
   const [applying, setApplying] = useState(false);
   const ref = useRef();
   useEffect(() => {
@@ -497,7 +595,7 @@ export default function Toolbox({ onClose, ...props }) {
       }}
     >
       <div className="protect-heading">
-        {kind ? (
+        {kind && !props.pendingSignatures ? (
           <button
             aria-label="All tools"
             onClick={() => setKind(null)}
@@ -514,7 +612,13 @@ export default function Toolbox({ onClose, ...props }) {
         </button>
       </div>
       {kind ? (
-        <Tool key={kind} kind={kind} register={setApplying} {...props} />
+        <Tool
+          key={kind}
+          kind={kind}
+          certificates={() => setKind("certificates")}
+          register={setApplying}
+          {...props}
+        />
       ) : (
         <>
           <p className="intro-tools">

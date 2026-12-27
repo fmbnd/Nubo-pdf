@@ -13,6 +13,10 @@ The [README](README.md) lists what works today. The proposals below include both
 | 3 · 0.4 | Password and hybrid protection, metadata cleanup, secure redaction, signature verification, key management and an independent security review | In progress. The [preview](docs/phase-3-review.md) includes password and recipient-key exports, limited property cleanup, read-only handling of signature indicators and removal of orphaned objects during deletion and extraction. Tagged documents lose their structure during these operations. |
 | 4 · 1.0 | Desktop distribution, verified updates, localization and launch. Investigate [blockchain concepts, post-quantum signatures and a separate cryptocurrency feasibility study](docs/phase-4-security.md). | Planned. Security research is exploratory. |
 
+## Signature development preview
+
+[Signature requests and certificate signing](docs/digital-signatures.md) are an isolated 0.5 experiment. Keep visual marks, certificate signatures and trust decisions distinct. Prioritize issuer interoperability, accessible signing, independent validation and trusted time evidence. Evaluate a separate optional proof of existence only if users need it.
+
 ## Phase 3 release checks
 
 - Run the [review checklist](docs/phase-3-review.md) and independent format checks. Include LibPDF 0.5.4, the PDFium reader, Web Crypto integration, Unicode password handling and export failure paths in an independent security review.

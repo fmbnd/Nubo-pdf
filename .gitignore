@@ -5,6 +5,11 @@ __pycache__/
 
 # Keep local protected documents and keys out of the repository.
 *.age
+*.pfx
+*.p12
+*.key
+*.pem
+*.p8
 Nubo-public-*.txt
 
 # Optional interoperability test environment

@@ -632,7 +632,18 @@ function App() {
           </button>
         </div>
         <div className="toolbar-center">
-          {data.readOnly ? (
+          {data.pendingSignatures ? (
+            <button
+              className="protect-action"
+              onClick={dialogTrigger(() => {
+                closeSearch();
+                tool("Read");
+                setToolbox(true);
+              })}
+            >
+              Sign with certificate
+            </button>
+          ) : data.readOnly ? (
             <span
               className="read-only"
               role="note"
@@ -952,8 +963,10 @@ function App() {
           apply={applyBytes}
         />
       )}
-      {toolbox && !data.readOnly && (
+      {toolbox && (!data.readOnly || data.pendingSignatures) && (
         <Toolbox
+          filename={name}
+          pendingSignatures={data.pendingSignatures}
           bytes={list[i]}
           page={page}
           doc={doc}

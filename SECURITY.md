@@ -8,6 +8,10 @@ Do not disclose sensitive details in a public issue, pull request or discussion.
 
 In the private report, include the affected build, operating system, browser, expected behavior, observed behavior and the smallest reproducible example using fictional data. Omit private documents, credentials, keys, personal data and unfiltered browser logs. Please coordinate public disclosure with the maintainer and any affected upstream project.
 
+## Certificate preview
+
+Use disposable credentials and fictional documents only. Never share keys, PKCS#12 files, private certificates or passwords with maintainers, AI tools or public services. A signed PDF contains a public certificate that may identify its holder. This build checks the new signature against the selected certificate locally. It cannot establish trust, revocation status, authoritative signing time or legal validity. See [the signature guide](docs/digital-signatures.md) before testing.
+
 ## Before using the preview
 
 - Use synthetic documents for testing. Keep the original separately and verify every important export with another reader.

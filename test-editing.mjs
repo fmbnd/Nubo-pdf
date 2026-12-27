@@ -209,7 +209,33 @@ export async function testEditing(browser, url) {
       .lookup(PDFName.of("XObject"));
     assert.equal(images.keys().length, 2);
     assert.equal(output.getForm().getTextField("Reviewer").getText(), "André");
-    console.log("Handwritten signature and PNG placement passed");
+    await tool("Sign");
+    await click("Type");
+    await label("Type your name").fill("María Test");
+    await place("signature");
+    await tool("Sign");
+    await click("Image");
+    await label("Choose image").setInputFiles(
+      asFile("mark.png", Buffer.from(png.split(",")[1], "base64"), "image/png"),
+    );
+    await place("signature");
+    const visual = await doc();
+    assert.equal(
+      visual.getPage(0).node.Resources().lookup(PDFName.of("XObject")).keys()
+        .length,
+      4,
+    );
+    assert.ok(
+      !visual
+        .getForm()
+        .getFields()
+        .some(
+          (f) => f.acroField.dict.get(PDFName.of("FT")) === PDFName.of("Sig"),
+        ),
+    );
+    console.log(
+      "Drawn, typed and imported visual marks and PNG placement passed",
+    );
 
     // Two occurrences share one resource. The left one must remain red.
     const [red, blue] = await page.evaluate(() =>
