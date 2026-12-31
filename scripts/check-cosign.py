@@ -14,6 +14,21 @@ from pyhanko.sign.validation import validate_pdf_signature
 from pyhanko_certvalidator import ValidationContext
 
 
+def check_nubo(directory):
+    context = ValidationContext(
+        trust_roots=[load_cert_from_pemder(str(directory / name)) for name in ("test.crt", "witness.crt")],
+        allow_fetching=False,
+    )
+    with (directory / "result.pdf").open("rb") as stream:
+        signatures = PdfFileReader(stream).embedded_signatures
+        assert len(signatures) == 2
+        for index, signature in enumerate(signatures):
+            result = validate_pdf_signature(signature, context)
+            assert result.intact and result.valid and result.bottom_line, result.summary()
+            assert result.modification_level.name == ("FORM_FILLING" if index == 0 else "NONE")
+        print("pyHanko accepted both Nubo signatures using fixture-only trust")
+
+
 def check(directory):
     source = directory / "result.pdf"
     with TemporaryDirectory() as work:
@@ -48,4 +63,4 @@ def check(directory):
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]))
+    (check_nubo if "nubo" in sys.argv[2:] else check)(Path(sys.argv[1]))

@@ -46,7 +46,7 @@
     <main>
       <div class="shell hero">
         <div class="intro">
-          <div class="eyebrow">Nubo PDF · 0.5.0-dev.0</div>
+          <div class="eyebrow">Nubo PDF · 0.5.0-dev.1</div>
           <h1>Your documents.<br /><span>Your control.</span></h1>
           <p>
             Read, edit, and protect PDFs in your browser. Your files stay on
@@ -172,7 +172,7 @@
               Yes. Nubo PDF is an open-source web prototype under the ISC
               license. You can
               <a
-                href="https://github.com/fmbnd/Nubo-pdf/tree/phase-3#run-locally"
+                href="https://github.com/fmbnd/Nubo-pdf/tree/feature/signatures#run-locally"
                 >run it locally</a
               >
               or use it in a current desktop browser.
@@ -208,8 +208,8 @@
             <summary>Which PDFs can I edit?</summary>
             <p>
               Start with small, unsigned PDFs without passwords. Files with
-              signature indicators open read-only. Nubo does not verify
-              signatures. Search and selection require a text layer. Use
+              signature indicators block ordinary edits. Nubo cannot verify
+              certificate trust. Search and selection require a text layer. Use
               <b>Recognize text</b> to make scanned pages searchable in
               Portuguese or English. Review the recognized words before
               exporting a copy.
@@ -221,7 +221,8 @@
               Draw, type or import a visual mark in <b>Sign</b>. To request
               certificate signatures, use <b>Digital signatures</b>. The
               experimental signing tool accepts a test .p12 or .pfx file for
-              the first signature only. Use disposable keys. Certificate trust
+              each signer. Reopen the latest signed copy for the next field.
+              Use disposable keys. Certificate trust
               and legal acceptance are unverified.
             </p>
           </details>

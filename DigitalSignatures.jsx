@@ -7,8 +7,18 @@ import {
   FileCheck2,
   PenLine,
 } from "lucide-react";
-import { fieldBox, makeRequest, maxFields } from "./signature-fields";
-import { loadRequest } from "./document-session";
+import {
+  fieldBox,
+  makeRequest,
+  maxFields,
+  checkPlacement,
+  textWarning,
+} from "./signature-fields";
+import {
+  loadRequest,
+  loadEditable,
+  documentWarnings,
+} from "./document-session";
 import { download } from "./download";
 
 function RequestPage({ doc, page, fields, position, setPosition, onReady }) {
@@ -103,8 +113,44 @@ function RequestPage({ doc, page, fields, position, setPosition, onReady }) {
   );
 }
 
-function SignCopy({ bytes, fields, filename, unlocked }) {
-  const [name, setName] = useState(fields[0].name);
+function Warnings({ messages }) {
+  if (!messages.length) return null;
+  return (
+    <p role="alert" className="caution">
+      {messages.join(" ")} Review the source document before continuing.
+    </p>
+  );
+}
+
+function SignCopy({
+  bytes,
+  fields,
+  filename,
+  unlocked,
+  warnings,
+  setSaved,
+  doc,
+}) {
+  const pending = fields.filter((f) => !f.signed);
+  const prior = fields.filter((f) => f.signed);
+  const [name, setName] = useState(pending[0].name);
+  const [showName, setShowName] = useState(false);
+  const [textWarnings, setTextWarnings] = useState(null);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const messages = new Set();
+      for (const field of fields) {
+        const note = await textWarning(doc, field.page, field.rect);
+        if (!active) return;
+        if (note) messages.add(note);
+      }
+      setTextWarnings([...messages]);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [doc, fields]);
   const [summary, setSummary] = useState(null);
   const [busy, setBusy] = useState(false);
   const [approved, setApproved] = useState(false);
@@ -124,6 +170,7 @@ function SignCopy({ bytes, fields, filename, unlocked }) {
     dispose();
     setBusy(false);
     setApproved(false);
+    setShowName(false);
     setSummary(null);
     setError(message);
   }
@@ -168,6 +215,7 @@ function SignCopy({ bytes, fields, filename, unlocked }) {
         download(data.bytes, filename + "-signed.pdf", "application/pdf");
         setBusy(false);
         setDone(true);
+        setSaved(true);
       };
       session.onerror = () =>
         reset("Could not run the local certificate worker.");
@@ -185,7 +233,7 @@ function SignCopy({ bytes, fields, filename, unlocked }) {
     setBusy(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(timeout, 60000);
-    worker.current.postMessage({ bytes, name });
+    worker.current.postMessage({ bytes, name, showName });
   }
   if (done)
     return (
@@ -200,10 +248,15 @@ function SignCopy({ bytes, fields, filename, unlocked }) {
           Certificate trust and legal acceptance have not been verified. Check
           the copy in an independent validator before relying on it.
         </p>
-        {fields.length > 1 && (
+        {pending.length > 1 ? (
           <p>
-            Other fields remain unsigned. Use a compatible incremental signer to
-            complete them. Nubo opens signed files read-only.
+            {pending.length - 1} remaining. Pass this latest signed copy to the
+            next signer. They can reopen it in Nubo and select an empty field.
+          </p>
+        ) : (
+          <p>
+            All requested fields have a signature. Check each signer
+            independently.
           </p>
         )}
       </div>
@@ -217,6 +270,25 @@ function SignCopy({ bytes, fields, filename, unlocked }) {
       <p className="signing-document">
         <strong>Document</strong> <bdi>{filename}.pdf</bdi>
       </p>
+      <Warnings messages={[...warnings, ...(textWarnings || [])]} />
+      {prior.length > 0 && (
+        <section>
+          <strong>
+            Earlier signatures · {prior.length} of {fields.length}
+          </strong>
+          <ul>
+            {prior.map((f) => (
+              <li key={f.name}>
+                <bdi>{f.label}</bdi> · <bdi>{f.holder}</bdi>
+              </li>
+            ))}
+          </ul>
+          <p>
+            Integrity checked for each signed revision. Names come from the
+            certificates. Identities and trust are unverified.
+          </p>
+        </section>
+      )}
       <label>
         Required signature
         <select
@@ -224,7 +296,7 @@ function SignCopy({ bytes, fields, filename, unlocked }) {
           disabled={busy || !!summary}
           onChange={(e) => setName(e.target.value)}
         >
-          {fields.map((f) => (
+          {pending.map((f) => (
             <option key={f.name} value={f.name}>
               {f.label} · Page {f.page}
             </option>
@@ -234,8 +306,8 @@ function SignCopy({ bytes, fields, filename, unlocked }) {
       <p>
         Review every page. The field label is a request and does not restrict
         who can sign. Signing covers this entire PDF.{" "}
-        {fields.length > 1 &&
-          "Nubo signs one field. Complete other fields in a compatible external signer."}
+        {pending.length > 1 &&
+          "Share the latest signed copy with the next signer."}
       </p>
       {unlocked && (
         <p className="caution">The exported PDF will be unencrypted.</p>
@@ -267,7 +339,11 @@ function SignCopy({ bytes, fields, filename, unlocked }) {
             includes the public certificate and may disclose personal
             identifiers.
           </p>
-          <button className="primary" disabled={busy} type="submit">
+          <button
+            className="primary"
+            disabled={busy || !textWarnings}
+            type="submit"
+          >
             Review certificate
           </button>
         </form>
@@ -285,10 +361,26 @@ function SignCopy({ bytes, fields, filename, unlocked }) {
             <dt>Expires (UTC)</dt>
             <dd>{summary.expires}</dd>
           </dl>
+          {summary.chainNotice && (
+            <p className="caution">{summary.chainNotice}</p>
+          )}
           <p>
-            PDF signature · PAdES B-B. Time comes from this device. The field
-            label stays visible. See the PDF signature panel for signer details.
+            PDF signature · PAdES B-B. Time comes from this device. Verify
+            signer details in a trusted reader.
           </p>
+          <label className="check-field">
+            <input
+              type="checkbox"
+              checked={showName}
+              onChange={(e) => {
+                setShowName(e.target.checked);
+                setApproved(false);
+              }}
+              disabled={busy}
+            />
+            Show the certificate name on the page if it fits. This may reveal
+            personal identifiers.
+          </label>
           <label className="check-field">
             <input
               type="checkbox"
@@ -328,6 +420,8 @@ export default function DigitalSignatures({
   filename,
   unlocked,
   pendingSignatures,
+  signatureWarnings,
+  setDirty,
 }) {
   const [sheet, setSheet] = useState(page);
   const [position, setPosition] = useState({ x: 0.5, y: 0.83 });
@@ -339,6 +433,38 @@ export default function DigitalSignatures({
   const [prepared, setPrepared] = useState(null);
   const [saved, setSaved] = useState(false);
   const active = useRef(true);
+  const source = useRef(null);
+  const [warnings, setWarnings] = useState(signatureWarnings || []);
+  useEffect(() => {
+    if (pendingSignatures) return;
+    let live = true;
+    loadEditable(bytes)
+      .then((pdf) => {
+        if (!live) return;
+        source.current = pdf;
+        setWarnings(documentWarnings(pdf));
+      })
+      .catch(() => {
+        if (live)
+          setError(
+            "This PDF cannot be prepared for signing. Try an unsigned, flattened copy.",
+          );
+      });
+    return () => {
+      live = false;
+    };
+  }, [bytes, pendingSignatures]);
+  useEffect(() => {
+    const dirty = !saved && fields.length > 0;
+    setDirty(dirty);
+    if (!dirty) return;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saved, fields.length, setDirty]);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -351,6 +477,9 @@ export default function DigitalSignatures({
       <SignCopy
         bytes={prepared?.bytes || bytes}
         filename={base}
+        doc={doc}
+        warnings={warnings}
+        setSaved={setSaved}
         fields={prepared?.fields || pendingSignatures}
         unlocked={unlocked}
       />
@@ -359,7 +488,7 @@ export default function DigitalSignatures({
     setReady(false);
     setSheet((n) => n + step);
   }
-  function add() {
+  async function add() {
     const value = label.trim().normalize("NFC");
     if (
       !value ||
@@ -368,7 +497,23 @@ export default function DigitalSignatures({
       setError("Give each signer a different name or role.");
       return;
     }
-    setFields([...fields, { ...position, label: value, page: sheet }]);
+    const field = { ...position, label: value, page: sheet };
+    setBusy(true);
+    try {
+      const rect = checkPlacement(source.current, fields, field);
+      const note = await textWarning(doc, sheet, rect);
+      if (
+        !active.current ||
+        (note && !window.confirm(note + " Add this field anyway?"))
+      )
+        return;
+    } catch (e) {
+      setError(friendlyError(e));
+      return;
+    } finally {
+      if (active.current) setBusy(false);
+    }
+    setFields([...fields, field]);
     setPosition({
       ...position,
       y: position.y >= 0.22 ? position.y - 0.15 : 0.87,
@@ -376,6 +521,16 @@ export default function DigitalSignatures({
     setError("");
     setSaved(false);
     setLabel("");
+  }
+  function friendlyError(e) {
+    if (/WinAnsi/.test(e?.message)) return "Use a short Latin name or role.";
+    if (
+      /^(Choose a position|Move this field|Use a simple|Use a PDF without|Shorten the signer|Cannot verify annotation|Give each signer|Unsupported page geometry)/.test(
+        e?.message,
+      )
+    )
+      return e.message;
+    return "Nubo cannot prepare this PDF safely. Try an unsigned copy exported from the original application.";
   }
   async function prepare(sign) {
     setError("");
@@ -392,11 +547,7 @@ export default function DigitalSignatures({
         setSaved(true);
       }
     } catch (e) {
-      setError(
-        /WinAnsi/.test(e.message)
-          ? "Use a short Latin name or role."
-          : e.message,
-      );
+      setError(friendlyError(e));
     } finally {
       if (active.current) setBusy(false);
     }
@@ -407,6 +558,7 @@ export default function DigitalSignatures({
         Place required certificate fields on a copy. Send the PDF yourself. A
         required flag guides compatible readers but cannot force anyone to sign.
       </p>
+      <Warnings messages={warnings} />
       <div className="request-navigation">
         <button
           disabled={busy || sheet <= 1}
@@ -434,8 +586,8 @@ export default function DigitalSignatures({
         onReady={setReady}
       />
       <p>
-        Tap the preview or adjust the position below. Keep the field clear of
-        document text.
+        Tap the preview or adjust the position below. Check for text or images
+        under the field. Scanned text can be missed.
       </p>
       <div className="field-position">
         {[
@@ -471,7 +623,13 @@ export default function DigitalSignatures({
       </label>
       <button
         className="secondary"
-        disabled={!label.trim() || !ready || busy || fields.length >= maxFields}
+        disabled={
+          !label.trim() ||
+          !ready ||
+          busy ||
+          !source.current ||
+          fields.length >= maxFields
+        }
         onClick={add}
       >
         <Plus />

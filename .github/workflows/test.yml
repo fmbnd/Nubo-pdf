@@ -17,17 +17,20 @@ jobs:
       - run: npm ci
       - run: npx playwright install chromium
       - run: npm test
+      - name: Test two certificate signatures in Chromium on Windows
+        if: runner.os == 'Windows'
+        run: node test-signatures.mjs chromium --browser-only
       - uses: actions/setup-python@v5
         if: runner.os == 'macOS'
         with:
           python-version: '3.12'
-      - name: Check Safari editing and Apple PDFKit on the hosted Mac
+      - name: Check Safari signing, editing and Apple PDFKit on the hosted Mac
         if: runner.os == 'macOS'
         timeout-minutes: 8
         run: |
           sudo /usr/bin/safaridriver --enable
           python3 -m venv "$RUNNER_TEMP/safari"
-          "$RUNNER_TEMP/safari/bin/python" -m pip install selenium==4.55.0 pypdf
+          "$RUNNER_TEMP/safari/bin/python" -m pip install selenium==4.55.0 pypdf pyHanko==0.38.2
           "$RUNNER_TEMP/safari/bin/python" scripts/check-safari.py
   hosting:
     runs-on: ubuntu-24.04

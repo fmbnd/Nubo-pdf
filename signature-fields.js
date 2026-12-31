@@ -65,6 +65,71 @@ function overlaps(a, b) {
   return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 }
 
+function checkAnnotations(sheet, rect) {
+  const ctx = sheet.doc.context;
+  const annotations = sheet.node.Annots()?.asArray() || [];
+  for (const annotation of annotations) {
+    const area = ctx.lookup(annotation, PDFDict).lookup(key("Rect"), PDFArray);
+    if (area.size() !== 4) throw Error("Cannot verify annotation positions.");
+    const box = area.asArray().map((n) => ctx.lookup(n, PDFNumber).asNumber());
+    if (overlaps(rect, box))
+      throw Error(
+        "Choose a position away from other fields, links and annotations.",
+      );
+  }
+}
+
+// Run the same annotation bounds check before committing each placement.
+export function checkPlacement(pdf, fields, field) {
+  const page = pdf.getPage(field.page - 1);
+  const { rect } = geometry(page, field);
+  checkAnnotations(page, rect);
+  if (
+    fields.some(
+      (other) =>
+        other.page === field.page && overlaps(rect, geometry(page, other).rect),
+    )
+  )
+    throw Error("Move this field away from the other signature fields.");
+  return rect;
+}
+
+// Text item bounds are approximate. Scanned text and outlined glyphs may
+// be absent entirely. Both rectangles are in the page's PDF coordinates.
+export async function textWarning(doc, number, rect) {
+  try {
+    const page = await doc.getPage(number);
+    const { items, styles } = await page.getTextContent();
+    for (const item of items) {
+      if (!item.str?.trim()) continue;
+      const [a, b, c, d, x, y] = item.transform;
+      const style = styles[item.fontName];
+      const length = Math.hypot(a, b);
+      if (!length) continue;
+      const endX = style?.vertical ? 0 : (item.width * a) / length;
+      const endY = style?.vertical ? -item.height : (item.width * b) / length;
+      const ascent = style?.ascent ?? 1,
+        descent = style?.descent ?? -0.25;
+      const xs = [x + c * descent, x + c * ascent],
+        ys = [y + d * descent, y + d * ascent];
+      const padding = style?.vertical ? item.width : 0;
+      const bounds = [
+        Math.min(...xs) + Math.min(0, endX) - padding,
+        Math.min(...ys) + Math.min(0, endY),
+        Math.max(...xs) + Math.max(0, endX) + padding,
+        Math.max(...ys) + Math.max(0, endY),
+      ];
+      if (overlaps(rect, bounds))
+        return "A signature field may cover text on page " + number + ".";
+    }
+    if (!items.some((item) => item.str?.trim()))
+      return "Text placement could not be checked on page " + number + ".";
+  } catch {
+    return "Text placement could not be checked on page " + number + ".";
+  }
+  return "";
+}
+
 export async function makeRequest(bytes, fields) {
   if (!fields.length || fields.length > maxFields)
     throw Error("Choose 1 to 12 signers.");
@@ -99,20 +164,7 @@ export async function makeRequest(bytes, fields) {
       throw Error("Choose a position on a valid page.");
     const sheet = pdf.getPage(page - 1);
     const { rect, matrix, u, v } = geometry(sheet, field);
-    const annotations = sheet.node.Annots()?.asArray() || [];
-    for (const annotation of annotations) {
-      const area = ctx
-        .lookup(annotation, PDFDict)
-        .lookup(key("Rect"), PDFArray);
-      if (area.size() !== 4) throw Error("Cannot verify annotation positions.");
-      const box = area
-        .asArray()
-        .map((n) => ctx.lookup(n, PDFNumber).asNumber());
-      if (overlaps(rect, box))
-        throw Error(
-          "Choose a position away from other fields, links and annotations.",
-        );
-    }
+    checkAnnotations(sheet, rect);
     const name = "NuboSign_" + (i + 1);
     const size = Math.min(
       v * 0.34,

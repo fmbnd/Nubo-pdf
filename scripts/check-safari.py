@@ -54,10 +54,11 @@ def import_sample(driver, wait, data, filename):
         (By.CSS_SELECTOR, 'main[aria-label="Page 1 of 1"] canvas')))
 
 
-def capture_export(driver):
+def capture_export(driver, button=None, expected="Sample-edited.pdf"):
     # Capture the exact blob at the download boundary. Keep the OS save
     # dialog out of automation. Neither hook is included in the web build.
     driver.execute_script("""
+        window.sampleExport = null;
         const create = URL.createObjectURL;
         const click = HTMLAnchorElement.prototype.click;
         const blobs = new Map();
@@ -78,10 +79,10 @@ def capture_export(driver):
             reader.readAsDataURL(file);
         };
     """)
-    driver.find_element(By.CSS_SELECTOR, "header button.export").click()
+    (button or driver.find_element(By.CSS_SELECTOR, "header button.export")).click()
     filename, kind, encoded = WebDriverWait(driver, 20).until(
         lambda browser: browser.execute_script("return window.sampleExport || null"))
-    assert filename == "Sample-edited.pdf" and kind == "application/pdf"
+    assert filename == expected and kind == "application/pdf"
     return b64decode(encoded, validate=True)
 
 
@@ -119,6 +120,65 @@ def check_round_trip(driver, folder):
     return exported
 
 
+def check_signatures(driver, folder):
+    """Sign both fields with disposable local keys through the production UI."""
+    from io import BytesIO
+    from secrets import token_urlsafe
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.serialization import pkcs12
+    from pyhanko.keys import load_cert_from_pemder
+    from pyhanko.pdf_utils.reader import PdfFileReader
+    from pyhanko.sign.validation import validate_pdf_signature
+    from pyhanko_certvalidator import ValidationContext
+    from test_certificate_chain import issue
+
+    request = folder / "Request.pdf"
+    run(["node", "scripts/make-signature-sample.mjs", str(request)], check=True, cwd=DIST.parent)
+    driver.get(driver.current_url)
+    wait = WebDriverWait(driver, 60)
+    wait.until(conditions.visibility_of_element_located(
+        (By.CSS_SELECTOR, 'main[aria-label="Page 1 of 3"] canvas')))
+    data = request.read_bytes()
+    roots = []
+    for index in range(2):
+        import_sample(driver, wait, data, f"Round{index}.pdf")
+        button = (By.XPATH, '//button[normalize-space(.)="Sign with certificate"]')
+        wait.until(conditions.element_to_be_clickable(button)).click()
+        cert, key = issue(f"Synthetic Safari Tester {index}", False)
+        path = folder / f"tester{index}.crt"
+        path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+        roots.append(load_cert_from_pemder(str(path)))
+        password = token_urlsafe(24)
+        pfx = pkcs12.serialize_key_and_certificates(
+            b"demo", key, cert, [], serialization.BestAvailableEncryption(password.encode()))
+        driver.execute_script("""
+            const pfx = Uint8Array.from(atob(arguments[0]), c => c.charCodeAt(0));
+            const files = new DataTransfer();
+            files.items.add(new File([pfx], 'test.p12', {type: 'application/x-pkcs12'}));
+            const input = document.querySelector('dialog[open] form input[type=file]');
+            input.files = files.files;
+            input.dispatchEvent(new Event('change', {bubbles:true}));
+        """, b64encode(pfx).decode("ascii"))
+        driver.find_element(By.CSS_SELECTOR, 'dialog[open] input[type=password]').send_keys(password)
+        wait.until(conditions.element_to_be_clickable(
+            (By.CSS_SELECTOR, 'dialog[open] button[type=submit]'))).click()
+        consent = (By.XPATH, '//dialog//label[contains(.,"I reviewed this document")]//input')
+        wait.until(conditions.element_to_be_clickable(consent)).click()
+        export = (By.XPATH, '//button[normalize-space(.)="Sign and download"]')
+        signed = capture_export(driver, wait.until(conditions.element_to_be_clickable(export)),
+                                f"Round{index}-signed.pdf")
+        assert signed.startswith(data)
+        data = signed
+        driver.find_element(By.CSS_SELECTOR, 'button[aria-label="Close tools"]').click()
+    context = ValidationContext(trust_roots=roots, allow_fetching=False)
+    signatures = PdfFileReader(BytesIO(data)).embedded_signatures
+    assert len(signatures) == 2
+    for signature in signatures:
+        result = validate_pdf_signature(signature, context)
+        assert result.bottom_line, result.summary()
+    print("Desktop Safari signed two revisions. pyHanko accepted both using only synthetic test roots.")
+
+
 if __name__ == "__main__":
     if not (DIST / "editor.html").is_file():
         raise SystemExit("Build the editor with npm run build first.")
@@ -128,6 +188,7 @@ if __name__ == "__main__":
         try:
             with webdriver.Safari(service=Service("/usr/bin/safaridriver")) as safari:
                 check(safari, f"http://127.0.0.1:{server.server_port}/editor.html")
+                check_signatures(safari, Path(tmp))
                 exported = check_round_trip(safari, Path(tmp))
             run(["xcrun", "swift", str(DIST.parent / "scripts/check-pdfkit.swift"),
                  str(exported), str(Path(tmp) / "Apple.pdf")], check=True)

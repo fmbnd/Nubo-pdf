@@ -15,12 +15,17 @@ self.onmessage = async ({ data }) => {
     }
     const selected = identity;
     identity = null;
-    const bytes = await signRequest(data.bytes, data.name, selected);
+    const bytes = await signRequest(
+      data.bytes,
+      data.name,
+      selected,
+      data.showName,
+    );
     self.postMessage({ bytes }, [bytes.buffer]);
   } catch (e) {
     // Never return underlying parser messages or certificate contents in errors.
     const reason =
-      /^(Cannot open this certificate|This certificate is outside|Use an end-user|Use an RSA certificate)/.test(
+      /^(Cannot open this certificate|This certificate is outside|Use an end-user|Use an RSA certificate|Certificate purpose does not include)/.test(
         e.message,
       )
         ? e.message

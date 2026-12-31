@@ -59,9 +59,9 @@ export function containsSignature(pdf) {
 }
 
 // A pending form is still read-only for every ordinary edit. Offer a separate
-// signing path only for simple, unfilled widgets with the layout we support.
+// signing path only for simple signature widgets with the layout we support.
 // Field names describe the layout, not the identity or origin of the document.
-function pendingFields(pdf) {
+function signatureFields(pdf) {
   if (pdf.catalog.has(key("Perms"))) return;
   const form = pdf.catalog.lookup(key("AcroForm"));
   if (
@@ -73,6 +73,7 @@ function pendingFields(pdf) {
   const roots = form.lookup(key("Fields"), PDFArray);
   const pages = pdf.getPages();
   const allowed = new Set();
+  const signedValues = new Set();
   const fields = [];
   const names = new Set();
   const labels = new Set();
@@ -82,13 +83,28 @@ function pendingFields(pdf) {
     if (!name || names.has(name)) return;
     names.add(name);
     if (dict.lookup(key("FT")) !== signature) continue;
+    const value = dict.get(key("V"));
+    if (dict.has(key("V"))) {
+      if (!(value instanceof PDFRef)) return;
+      const sig = pdf.context.lookup(value, PDFDict);
+      if (
+        signedValues.has(sig) ||
+        sig.lookup(key("Type")) !== signature ||
+        sig.lookup(key("Filter")) !== key("Adobe.PPKLite") ||
+        sig.lookup(key("SubFilter")) !== key("ETSI.CAdES.detached") ||
+        sig.has(key("Reference")) ||
+        !sig.has(key("ByteRange"))
+      )
+        return;
+      signedValues.add(sig);
+    }
     if (
       !(ref instanceof PDFRef) ||
       name !== "NuboSign_" + (fields.length + 1) ||
       dict.lookup(key("Subtype")) !== key("Widget") ||
       dict.lookup(key("Ff"))?.asNumber?.() !== 2 ||
-      dict.lookup(key("F"))?.asNumber?.() !== 4 ||
-      ["V", "DV", "Parent", "Kids", "Lock", "SV", "A", "AA"].some((k) =>
+      dict.lookup(key("F"))?.asNumber?.() !== (value ? 132 : 4) ||
+      ["DV", "Parent", "Kids", "Lock", "SV", "A", "AA"].some((k) =>
         dict.has(key(k)),
       )
     )
@@ -128,7 +144,16 @@ function pendingFields(pdf) {
         return;
     }
     allowed.add(dict);
-    fields.push({ name, label, page: page + 1, rect });
+    fields.push({
+      name,
+      label,
+      page: page + 1,
+      rect,
+      signed: !!value,
+      ref,
+      value,
+      appearance: dict.lookup(key("AP"), PDFDict).get(key("N")),
+    });
   }
   if (!fields.length || fields.length > 12) return;
   const unsafe = walk(
@@ -137,9 +162,9 @@ function pendingFields(pdf) {
     (dict) => {
       const type = dict.lookup(key("Type"));
       return (
-        type === signature ||
+        ((type === signature || dict.has(key("ByteRange"))) &&
+          !signedValues.has(dict)) ||
         type === timestamp ||
-        dict.has(key("ByteRange")) ||
         dict.has(key("AA")) ||
         dict.has(key("JS")) ||
         [
@@ -156,15 +181,52 @@ function pendingFields(pdf) {
   if (!unsafe) return fields;
 }
 
-export async function loadRequest(bytes) {
+// Include potentially invisible content in the review, even when it is on another page.
+export function documentWarnings(pdf) {
+  const warnings = new Set();
+  if (pdf.catalog.has(key("OpenAction")))
+    warnings.add("The PDF specifies an action when opened.");
+  if (pdf.catalog.has(key("OCProperties")))
+    warnings.add("Layers can hide text or graphics.");
+  walk(pdf.context, [pdf.catalog], (dict) => {
+    if (dict.has(key("OC"))) warnings.add("Layers can hide text or graphics.");
+    if (dict.has(key("EmbeddedFiles")) || dict.has(key("EF")))
+      warnings.add("The PDF contains embedded files.");
+    if (dict.has(key("Rect")) && dict.lookup(key("F"))?.asNumber?.() & 35)
+      warnings.add("Some annotations may be hidden.");
+    return false;
+  });
+  return [...warnings];
+}
+
+export async function readSignatureForm(bytes) {
   const pdf = await PDFDocument.load(bytes, loadOptions);
   await preserveStreamLengths(pdf.context, bytes);
-  const fields = pendingFields(pdf);
+  const fields = signatureFields(pdf);
   if (!fields)
     throw Error(
       "Use a simple unsigned Nubo request without scripts or automatic form actions.",
     );
   return { pdf, fields };
+}
+
+// Preparation must never reopen a signed file for ordinary edits.
+export async function loadRequest(bytes) {
+  const form = await readSignatureForm(bytes);
+  if (form.fields.some((f) => f.signed))
+    throw Error("This request already has a signature.");
+  return form;
+}
+
+export async function signingRequest(bytes) {
+  const form = await readSignatureForm(bytes);
+  if (form.fields.every((f) => f.signed))
+    throw Error("All signature fields have been completed.");
+  if (form.fields.some((f) => f.signed)) {
+    const { verifyHistory } = await import("./signature-verification.js");
+    await verifyHistory(bytes, form, readSignatureForm);
+  }
+  return form;
 }
 
 class SignatureDetected extends Error {}
@@ -191,10 +253,22 @@ export async function documentAccess(bytes, passwordProvided = false) {
   } catch (error) {
     if (error instanceof SignatureDetected) {
       try {
-        const { fields } = await loadRequest(bytes);
+        const { fields, pdf } = await signingRequest(bytes);
+        const signed = fields.some((f) => f.signed);
         return {
           readOnly: true,
-          pendingSignatures: fields,
+          signatureDetected: signed,
+          pendingSignatures: fields.map(
+            ({ name, label, page, signed, holder, rect }) => ({
+              name,
+              label,
+              page,
+              signed,
+              holder,
+              rect,
+            }),
+          ),
+          signatureWarnings: documentWarnings(pdf),
           reason: "Signature requested",
         };
       } catch {

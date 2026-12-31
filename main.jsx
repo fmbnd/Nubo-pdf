@@ -967,6 +967,7 @@ function App() {
         <Toolbox
           filename={name}
           pendingSignatures={data.pendingSignatures}
+          signatureWarnings={data.signatureWarnings}
           bytes={list[i]}
           page={page}
           doc={doc}

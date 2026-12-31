@@ -158,6 +158,8 @@ function Tool({
   register,
   filename,
   pendingSignatures,
+  signatureWarnings,
+  setDirty,
   certificates,
 }) {
   const [method, setMethod] = useState("Draw");
@@ -211,7 +213,16 @@ function Tool({
     <div className="tool-body" aria-busy={pending}>
       {kind === "certificates" && (
         <DigitalSignatures
-          {...{ bytes, doc, page, filename, unlocked, pendingSignatures }}
+          {...{
+            bytes,
+            doc,
+            page,
+            filename,
+            unlocked,
+            pendingSignatures,
+            signatureWarnings,
+            setDirty,
+          }}
         />
       )}
       {(kind === "text" || kind === "existing") && (
@@ -575,6 +586,16 @@ export default function Toolbox({ onClose, ...props }) {
   const [kind, setKind] = useState(
     props.pendingSignatures ? "certificates" : null,
   );
+  const [dirty, setDirty] = useState(false);
+  function leave(action) {
+    if (
+      dirty &&
+      !window.confirm("Discard the signature fields you have not downloaded?")
+    )
+      return;
+    setDirty(false);
+    action();
+  }
   const [applying, setApplying] = useState(false);
   const ref = useRef();
   useEffect(() => {
@@ -591,14 +612,14 @@ export default function Toolbox({ onClose, ...props }) {
       spellCheck={false}
       onCancel={(e) => {
         e.preventDefault();
-        if (!applying) onClose();
+        if (!applying) leave(onClose);
       }}
     >
       <div className="protect-heading">
         {kind && !props.pendingSignatures ? (
           <button
             aria-label="All tools"
-            onClick={() => setKind(null)}
+            onClick={() => leave(() => setKind(null))}
             disabled={applying}
           >
             <ChevronLeft />
@@ -607,7 +628,11 @@ export default function Toolbox({ onClose, ...props }) {
           <Icon />
         )}
         <h2 id="tool-title">{title}</h2>
-        <button aria-label="Close tools" onClick={onClose} disabled={applying}>
+        <button
+          aria-label="Close tools"
+          onClick={() => leave(onClose)}
+          disabled={applying}
+        >
           <X />
         </button>
       </div>
@@ -616,6 +641,7 @@ export default function Toolbox({ onClose, ...props }) {
           key={kind}
           kind={kind}
           certificates={() => setKind("certificates")}
+          setDirty={setDirty}
           register={setApplying}
           {...props}
         />
