@@ -6,7 +6,7 @@
 
 Read, annotate, and export PDFs in your browser. Nubo PDF processes your documents on your device. You can use it without an account or uploading your files.
 
-**This branch is the signature development preview (`0.5.0-dev.1`).** Run it locally to try required signature fields, visual marks and experimental certificate signing. The public site runs a separate build. See the [signature guide and research](docs/digital-signatures.md) for what each workflow proves, the Brazilian requirements under review and the independent checks.
+**This branch is the signature development preview (`0.5.0-dev.2`).** Run it locally to try required signature fields, visual marks and experimental certificate signing. The public site runs a separate build. See the [signature guide and research](docs/digital-signatures.md) for what each workflow proves, the independent checks and the [Brazilian requirements under review](docs/brazil-signature-requirements.md).
 
 **Use only fictional documents and disposable certificates.** Nubo does not establish certificate trust, revocation status or legal validity. Read the [security policy](SECURITY.md), the [Phase 3 review guide](docs/phase-3-review.md) and the [0.4 checklist](docs/release-0.4-rc.3.md). Nubo uses the [ISC license](LICENSE). Native installers are not available yet.
 
@@ -49,7 +49,7 @@ Open **Tools** in the editor. Start with the sample or a disposable, unsigned co
 | Edit text | On page 1 of the sample, select “Form and Light” and replace it with “Light”. | Check **Preview change** before applying. The editor verifies the font name, embedding status, size, color and position when reopening the edit. An optional uniform reduction of up to 15% can accommodate slightly longer text. Font subsets and complex layouts may prevent edits. |
 | Fill forms | Update text, checkboxes, radio buttons and single-choice dropdowns. | Supports common AcroForm fields. Skips password and read-only fields. XFA forms are unsupported. |
 | Sign | Draw, type a name or import a PNG or JPEG. Adjust the width and click the page. | Adds a visual mark. It supplies no digital certificate or identity verification. |
-| Digital signatures | Add required fields on one or more pages and download a request. To sign, choose a field and review a disposable .p12 or .pfx certificate. | Experimental. Reopen the latest signed copy in Nubo to complete another field. Verify every signer independently. Read the [limitations](docs/digital-signatures.md). |
+| Digital signatures | Add required fields on one or more pages and download a request. To sign, choose a field and review a disposable .p12 or .pfx certificate. | Experimental. Reopen the latest signed copy in Nubo to complete another field. Open **Signature summary** on a completed, supported request. Verify every signer independently. Read the [limitations](docs/digital-signatures.md). |
 | Add image | Select a PNG or JPEG up to 15 MB and click to place it. | Re-encodes images at up to 2,048 pixels on the longer side. |
 | Edit image | Select a picture by number, preview its location, then move it or select a replacement and choose **Apply image edit**. | Edits one occurrence at a time. Positive offsets move right and down in points. Replacements fit inside the frame without stretching. Groups, clipping paths and tagged images may be unavailable. Existing OCR text stays in place. |
 | Organize pages | Move the current page, append a PDF or keep a range such as `1, 3-5`. | Extraction drops bookmarks and document properties. Extraction and deletion remove accessibility structure and links to omitted pages. Use PDFs without layers or interactive forms for append and extraction. Deletion also stops for layered PDFs. |
@@ -127,7 +127,7 @@ npm test
 npm run test:large
 ```
 
-The [signature checks](docs/digital-signatures.md#reproduce-the-checks) run separately using `npm run test:signatures` with OpenSSL 3, qpdf and Poppler. Optional pyHanko tests verify two signatures with synthetic credentials.
+The [signature checks](docs/digital-signatures.md#reproduce-the-checks) run separately using `npm run test:signatures` with OpenSSL 3, qpdf and Poppler. Optional pyHanko tests verify both signing orders and a three-signature round trip using synthetic credentials.
 
 The main suite builds the production site and opens the editor from the home page, checks the thumbnail and zoom controls, navigates the sample, cancels a page deletion, adds a note and a highlight, then uses undo and redo. It reopens the export and checks the filename, title, and page count. It also exercises search, selection, keyboard shortcuts, dark mode, draft restoration and offline export. The [editing tests](test-editing.mjs) use an offline browser to check replacement and overflow handling, page order, exported form values, signatures, images, compression and two OCR languages, repeated image resources, rotated scans, search after reloading an export and duplicate layer prevention. The protection tests check that a protected copy reopens byte for byte. They also cover an incorrect passphrase, a mismatched key, a modified file and rejection of classic-only public keys. [GitHub Actions](https://github.com/fmbnd/Nubo-pdf/actions) runs the build and Chromium test on Linux, Windows, and macOS.
 

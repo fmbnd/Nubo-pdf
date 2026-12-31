@@ -627,7 +627,11 @@ export default function Toolbox({ onClose, ...props }) {
         ) : (
           <Icon />
         )}
-        <h2 id="tool-title">{title}</h2>
+        <h2 id="tool-title">
+          {props.pendingSignatures?.every((f) => f.signed)
+            ? "Signature summary"
+            : title}
+        </h2>
         <button
           aria-label="Close tools"
           onClick={() => leave(onClose)}

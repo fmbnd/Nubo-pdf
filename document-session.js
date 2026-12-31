@@ -1,3 +1,4 @@
+import { displayName } from "./signature-privacy.js";
 import {
   PDFArray,
   PDFDict,
@@ -103,7 +104,7 @@ function signatureFields(pdf) {
       name !== "NuboSign_" + (fields.length + 1) ||
       dict.lookup(key("Subtype")) !== key("Widget") ||
       dict.lookup(key("Ff"))?.asNumber?.() !== 2 ||
-      dict.lookup(key("F"))?.asNumber?.() !== (value ? 132 : 4) ||
+      !(value ? [4, 132] : [4]).includes(dict.lookup(key("F"))?.asNumber?.()) ||
       ["DV", "Parent", "Kids", "Lock", "SV", "A", "AA"].some((k) =>
         dict.has(key(k)),
       )
@@ -188,7 +189,36 @@ export function documentWarnings(pdf) {
     warnings.add("The PDF specifies an action when opened.");
   if (pdf.catalog.has(key("OCProperties")))
     warnings.add("Layers can hide text or graphics.");
+  for (const page of pdf.getPages()) {
+    const crop = page.getCropBox(),
+      media = page.getMediaBox();
+    for (const ref of page.node.Annots()?.asArray() || []) {
+      const rect = pdf.context.lookup(ref, PDFDict).lookup(key("Rect"));
+      if (!(rect instanceof PDFArray) || rect.size() !== 4) continue;
+      const [a, b, c, d] = rect
+        .asArray()
+        .map((v) => pdf.context.lookup(v)?.asNumber?.());
+      if (
+        [crop, media].some(
+          (box) =>
+            Math.min(a, c) < box.x ||
+            Math.min(b, d) < box.y ||
+            Math.max(a, c) > box.x + box.width ||
+            Math.max(b, d) > box.y + box.height,
+        )
+      ) {
+        warnings.add("Some annotations extend outside the visible page.");
+      }
+    }
+  }
   walk(pdf.context, [pdf.catalog], (dict) => {
+    if (
+      [key("Tx"), key("Ch"), key("Btn")].includes(dict.lookup(key("FT"))) &&
+      !(dict.lookup(key("Ff"))?.asNumber?.() & 1)
+    )
+      warnings.add(
+        "The PDF contains interactive form fields. Check their values before signing.",
+      );
     if (dict.has(key("OC"))) warnings.add("Layers can hide text or graphics.");
     if (dict.has(key("EmbeddedFiles")) || dict.has(key("EF")))
       warnings.add("The PDF contains embedded files.");
@@ -218,14 +248,19 @@ export async function loadRequest(bytes) {
   return form;
 }
 
-export async function signingRequest(bytes) {
+async function reviewedForm(bytes) {
   const form = await readSignatureForm(bytes);
-  if (form.fields.every((f) => f.signed))
-    throw Error("All signature fields have been completed.");
   if (form.fields.some((f) => f.signed)) {
     const { verifyHistory } = await import("./signature-verification.js");
     await verifyHistory(bytes, form, readSignatureForm);
   }
+  return form;
+}
+
+export async function signingRequest(bytes) {
+  const form = await reviewedForm(bytes);
+  if (form.fields.every((f) => f.signed))
+    throw Error("All signature fields have been completed.");
   return form;
 }
 
@@ -253,23 +288,30 @@ export async function documentAccess(bytes, passwordProvided = false) {
   } catch (error) {
     if (error instanceof SignatureDetected) {
       try {
-        const { fields, pdf } = await signingRequest(bytes);
-        const signed = fields.some((f) => f.signed);
+        const { fields, pdf } = await reviewedForm(bytes);
+        const complete = fields.every((f) => f.signed);
+        const reviewed = fields.map(
+          ({ name, label, page, signed, holder, issuer, revision, rect }) => ({
+            name,
+            label: displayName(label),
+            page,
+            signed,
+            holder,
+            issuer,
+            revision,
+            rect,
+          }),
+        );
         return {
           readOnly: true,
-          signatureDetected: signed,
-          pendingSignatures: fields.map(
-            ({ name, label, page, signed, holder, rect }) => ({
-              name,
-              label,
-              page,
-              signed,
-              holder,
-              rect,
-            }),
-          ),
+          signatureDetected: fields.some((f) => f.signed),
+          ...(complete
+            ? { signatureSummary: reviewed }
+            : { pendingSignatures: reviewed }),
           signatureWarnings: documentWarnings(pdf),
-          reason: "Signature requested",
+          reason: complete
+            ? "Signature integrity checked"
+            : "Signature requested",
         };
       } catch {
         // Keep unknown, damaged and already signed forms locked.

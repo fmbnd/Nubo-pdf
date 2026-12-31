@@ -141,6 +141,22 @@ export async function makeRequest(bytes, fields) {
     form.lookup(key("NeedAppearances"))?.asBoolean?.()
   )
     throw Error("Use a PDF without XFA or generated form appearances.");
+  // A missing field list can be repaired only if no widget would be left orphaned.
+  if (!form.has(key("Fields"))) {
+    for (const page of pdf.getPages()) {
+      if (
+        page.node
+          .Annots()
+          ?.asArray()
+          .some(
+            (ref) =>
+              ctx.lookup(ref, PDFDict).lookup(key("Subtype")) === key("Widget"),
+          )
+      )
+        throw Error("Cannot verify an incomplete form with existing widgets.");
+    }
+    form.set(key("Fields"), ctx.obj([]));
+  }
   const list = form.lookup(key("Fields"), PDFArray);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const labels = new Set();

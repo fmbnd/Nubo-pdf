@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { chromium, firefox, webkit } from "@playwright/test";
 import { preview } from "vite";
-import { PDFDocument, PDFName, PDFNumber, degrees } from "pdf-lib";
+import { PDFDocument, PDFName, PDFNumber, degrees, rgb } from "pdf-lib";
 import {
   makeRequest,
   checkPlacement,
@@ -33,7 +33,7 @@ import {
 const browserOnly = process.argv.includes("--browser-only");
 const dir = mkdtempSync(join(tmpdir(), "nubo-signatures-"));
 const pass = randomUUID();
-function fixture(id = "test", purpose) {
+function fixture(id = "test", purpose, subject) {
   const options = {
     cwd: dir,
     input: pass + "\n",
@@ -50,7 +50,11 @@ function fixture(id = "test", purpose) {
       "-days",
       "1",
       "-subj",
-      id === "test" ? "/CN=Nubo Synthetic Signer" : "/CN=Synthetic Witness",
+      subject
+        ? "/CN=" + subject
+        : id === "test"
+          ? "/CN=Nubo Synthetic Signer"
+          : "/CN=Synthetic Witness",
       ...(purpose ? ["-addext", "extendedKeyUsage=" + purpose] : []),
       "-addext",
       "basicConstraints=critical,CA:FALSE",
@@ -99,6 +103,104 @@ function verifyIndependent(data, complete = false) {
     assert.doesNotMatch(result, /field is not signed/i);
   } else assert.match(result, /not signed/i);
 }
+async function purposeMatrix(request) {
+  const cases = [
+    ["client", "clientAuth", true],
+    ["mail", "emailProtection", true],
+    ["both", "clientAuth,emailProtection", true],
+    ["doc", "1.3.6.1.5.5.7.3.36", false],
+    ["explicit", "serverAuth,1.3.6.1.5.5.7.3.36", false],
+    ["any", "2.5.29.37.0", null],
+    ["tls-client", "clientAuth,serverAuth", null],
+    ["adobe", "1.2.840.113583.1.1.5", null],
+    ["ms", "1.3.6.1.4.1.311.10.3.12", null],
+    ["critical", "critical,clientAuth", null],
+  ];
+  for (const [id, purpose, warn] of cases) {
+    const parsed = inspectIdentity(fixture(id, purpose), pass);
+    if (warn === null) {
+      await assert.rejects(parsed, /purpose/);
+      continue;
+    }
+    const identity = await parsed;
+    assert.equal(!!identity.summary.purposeNotice, warn);
+    const output = await signRequest(request, "NuboSign_2", identity);
+    verifyIndependent(output);
+  }
+  console.log(
+    "Purpose matrix passed, including client and email compatibility and TLS-only refusal",
+  );
+}
+
+async function mixedSignatures(first) {
+  fixture("partner", undefined, "External Test Signer");
+  const third = await inspectIdentity(
+    fixture("third", undefined, "Last Test Signer"),
+    pass,
+  );
+  function python(action, count = "") {
+    execFileSync(
+      "python3",
+      ["scripts/check-mixed-signatures.py", dir, action, String(count)],
+      { stdio: "inherit" },
+    );
+  }
+  for (const externalFirst of [true, false]) {
+    const source = await PDFDocument.create();
+    source.addPage([612, 792]).drawText("Example only");
+    source.setTitle("Fictional sample");
+    const specs = [
+      { label: "Reviewer", x: 0.35, y: 0.61, page: 1 },
+      { label: "Witness", x: 0.35, y: 0.82, page: 1 },
+    ];
+    if (!externalFirst)
+      specs.push({ label: "Approval", x: 0.35, y: 0.42, page: 1 });
+    const request = await makeRequest(await source.save(), specs);
+    const before = externalFirst
+      ? request
+      : await signRequest(request, "NuboSign_1", first);
+    write(join(dir, "in.pdf"), before);
+    if (!externalFirst) {
+      python("rotate");
+      const edited = read(join(dir, "out.pdf"));
+      assert.equal((await documentAccess(edited)).pendingSignatures, undefined);
+      await assert.rejects(signRequest(edited, "NuboSign_3", third));
+    }
+    python("append");
+    const external = read(join(dir, "out.pdf"));
+    const state = await documentAccess(external);
+    assert.ok(
+      state.readOnly && state.pendingSignatures,
+      "Supported pyHanko update must be eligible",
+    );
+    const mixed = await signRequest(
+      external,
+      externalFirst ? "NuboSign_1" : "NuboSign_3",
+      third,
+    );
+    assert.deepEqual(
+      mixed.subarray(0, external.length),
+      Uint8Array.from(external),
+    );
+    const final = await documentAccess(mixed);
+    assert.ok(final.readOnly && !final.pendingSignatures);
+    assert.equal(final.signatureSummary.length, specs.length);
+    assert.equal(final.signatureSummary[1].holder, "External Test Signer");
+    await assert.rejects(signRequest(mixed, "NuboSign_1", first));
+    write(join(dir, "mixed.pdf"), mixed);
+    execFileSync("qpdf", ["--check", "mixed.pdf"], { cwd: dir });
+    const checks = execFileSync("pdfsig", ["-nocert", "mixed.pdf"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    assert.equal(
+      checks.match(/Signature Validation: Signature is Valid/g)?.length,
+      specs.length,
+    );
+    python("verify", specs.length);
+  }
+}
+
 async function documentTests(pfx) {
   const doc = await PDFDocument.create();
   const fields = [];
@@ -145,6 +247,37 @@ async function documentTests(pfx) {
     doc.context.obj({ F: 2, Rect: [0, 0, 10, 10] }),
   );
   assert.equal(documentWarnings(doc).length, 3);
+  doc
+    .getPage(0)
+    .node.addAnnot(
+      doc.context.register(
+        doc.context.obj({ Subtype: "Text", Rect: [-10, -10, 2, 2] }),
+      ),
+    );
+  doc.getForm().createTextField("Address");
+  assert.match(documentWarnings(doc).join(" "), /interactive form/);
+  assert.match(documentWarnings(doc).join(" "), /outside the visible/);
+  const missing = await PDFDocument.load(bytes);
+  const form = missing.catalog.getOrCreateAcroForm().dict;
+  form.delete(PDFName.of("Fields"));
+  const fromEmpty = await makeRequest(
+    await missing.save({ updateFieldAppearances: false }),
+    [fields[0]],
+  );
+  assert.equal((await loadRequest(fromEmpty)).fields.length, 1);
+  missing
+    .getPage(0)
+    .node.addAnnot(
+      missing.context.register(
+        missing.context.obj({ Subtype: "Widget", Rect: [55, 55, 65, 65] }),
+      ),
+    );
+  await assert.rejects(
+    makeRequest(await missing.save({ updateFieldAppearances: false }), [
+      fields[0],
+    ]),
+    /incomplete form/,
+  );
   const request = await makeRequest(bytes, fields);
   const info = await loadRequest(request);
   assert.equal(info.fields.length, 4);
@@ -179,6 +312,8 @@ async function documentTests(pfx) {
   );
   const identity = await inspectIdentity(Uint8Array.from(pfx), pass);
   assert.match(identity.summary.chainNotice, /Self-issued/);
+  await purposeMatrix(request);
+
   if (process.argv.includes("--cosign")) {
     execFileSync("python3", ["scripts/test_certificate_chain.py", dir], {
       input: pass,
@@ -192,10 +327,20 @@ async function documentTests(pfx) {
       /issuer certificate is missing/,
     );
     const long = await inspectIdentity(read(join(dir, "long.pfx")), pass);
-    assert.equal(long.summary.chainNotice, "");
+    assert.match(long.summary.chainNotice, /before a root/);
+    for (const [id, pattern] of [
+      ["wrong-issuer", /name matches/],
+      ["gap", /higher issuer/],
+      ["with-root", /links match a self-signed root/],
+    ]) {
+      const check = await inspectIdentity(read(join(dir, id + ".pfx")), pass);
+      assert.match(check.summary.chainNotice, pattern);
+    }
+    await mixedSignatures(identity);
+
     assert.ok(
       long.signer.certificateChain.reduce((sum, c) => sum + c.length, 0) >
-        12288,
+        16384,
     );
     const signed = await signRequest(request, "NuboSign_1", long);
     verifyIndependent(signed);
@@ -385,9 +530,27 @@ async function flow(engine, pfx) {
     await click("Sign with certificate");
     await page.getByText(/Earlier signatures/).waitFor();
     assert.equal(await page.locator("select option").count(), 1);
-    await cert(pass, fixture("witness", "1.3.6.1.5.5.7.3.36"));
+    await cert(
+      pass,
+      fixture(
+        "witness",
+        "clientAuth,emailProtection",
+        "Synthetic Witness 000.000.000-00",
+      ),
+    );
     await page
-      .getByText("Synthetic Witness", { exact: true })
+      .getByText(/without an explicit document signing purpose/)
+      .waitFor();
+    await page.waitForFunction(
+      () => document.activeElement?.textContent === "Review the certificate",
+    );
+    assert.ok(
+      !(await page.locator("dialog[open]").innerText()).includes(
+        "000.000.000-00",
+      ),
+    );
+    await page
+      .getByText("Synthetic Witness ***.***.***-**", { exact: true })
       .first()
       .waitFor();
     await page.getByLabel(/I reviewed this document/).check();
@@ -398,18 +561,37 @@ async function flow(engine, pfx) {
     await verifyHistory(both, final, readSignatureForm);
     assert.deepEqual(
       final.fields.map((f) => f.holder),
-      ["Nubo Synthetic Signer", "Synthetic Witness"],
+      ["Nubo Synthetic Signer", "Synthetic Witness ***.***.***-**"],
     );
     if (!browserOnly) verifyIndependent(both, true);
     if (process.argv.includes("--cosign"))
       execFileSync("python3", ["scripts/check-cosign.py", dir, "nubo"], {
         stdio: "inherit",
       });
+    await page.waitForFunction(
+      () => document.activeElement?.textContent === "Signed copy exported",
+    );
     await click("Close tools");
     await open("Both.pdf", both);
-    await page.getByText("Signature detected · Read only").waitFor();
+    await click("Signature summary");
+    await page.getByText(/All fields signed/).waitFor();
+    assert.equal(await page.locator(".signature-summary li").count(), 2);
+    assert.equal(await page.locator("dialog input").count(), 0);
+    assert.ok(
+      !(await page.locator("dialog[open]").innerText()).includes(
+        "000.000.000-00",
+      ),
+    );
+    await page.keyboard.press("Escape");
     assert.equal(await button("Sign with certificate").count(), 0);
     assert.deepEqual(await download("Save copy"), both);
+    const white = await PDFDocument.create();
+    white.addPage().drawText("Fictional white text", { color: rgb(1, 1, 1) });
+    await open("White.pdf", Buffer.from(await white.save()));
+    await click("Tools");
+    await page.getByText("Digital signatures", { exact: true }).click();
+    await page.getByText(/White or invisible text detected/).waitFor();
+    await click("Close tools");
     assert.deepEqual(errors, []);
     console.log(
       engine.name(),

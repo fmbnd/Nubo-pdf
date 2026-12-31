@@ -1,4 +1,11 @@
 import {
+  widgetUpdate,
+  extensionUpdate,
+  producerUpdate,
+  appearanceFont,
+} from "./signature-revisions.js";
+import { displayName } from "./signature-privacy.js";
+import {
   PDFArray,
   PDFDict,
   PDFHexString,
@@ -21,10 +28,14 @@ export function commonName(dn) {
   const name = dn.typesAndValues.find((v) => v.type === "2.5.4.3")?.value
     .valueBlock.value;
   return typeof name === "string"
-    ? name
-        .replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ")
-        .trim()
-        .slice(0, 200) || "No common name"
+    ? displayName(
+        name
+          .replace(
+            /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,
+            " ",
+          )
+          .trim(),
+      ).slice(0, 200) || "No common name"
     : "No common name";
 }
 
@@ -100,14 +111,15 @@ function unchanged(a, b) {
   return a.toString() === b?.toString();
 }
 
-// In the supported layout only one existing widget may change. The new
-// signature and its appearance must have fresh references. Compare every
-// other parsed object, including non-page content, between signed revisions.
+// Check the selected widget and every parsed object. External signatures
+// can also add a narrowly defined ESIC declaration, stamp font and PDF
+// producer/date update. Ordinary edits remain forbidden between revisions.
 function checkStep(before, after, selected) {
   const old = before.pdf.context,
     current = after.pdf.context;
   if (
     old.trailerInfo.Root !== current.trailerInfo.Root ||
+    old.trailerInfo.Info !== current.trailerInfo.Info ||
     before.fields.length !== after.fields.length ||
     before.pdf.getPageCount() !== after.pdf.getPageCount()
   )
@@ -125,11 +137,20 @@ function checkStep(before, after, selected) {
       throw failed();
   }
   const added = new Set([selected.value, selected.appearance]);
+  const font = appearanceFont(current, selected.appearance);
+  if (font) added.add(font);
   for (const ref of added)
     if (!(ref instanceof PDFRef) || old.lookup(ref)) throw failed();
   for (const [ref, item] of old.enumerateIndirectObjects()) {
-    if (ref !== selected.ref && !unchanged(item, current.lookup(ref)))
-      throw failed();
+    const next = current.lookup(ref);
+    if (ref === selected.ref) {
+      if (!widgetUpdate(item, next)) throw failed();
+      continue;
+    }
+    if (unchanged(item, next)) continue;
+    if (ref === old.trailerInfo.Root && extensionUpdate(item, next)) continue;
+    if (ref === old.trailerInfo.Info && producerUpdate(item, next)) continue;
+    throw failed();
   }
   for (const [ref] of current.enumerateIndirectObjects()) {
     if (!added.has(ref) && !old.lookup(ref)) throw failed();
@@ -159,6 +180,8 @@ export async function verifyHistory(bytes, form, readForm, expected) {
     if (prior) checkStep(prior, part, selected);
     const certificate = await verifyDetached(bytes, step);
     step.field.holder = commonName(certificate.subject);
+    step.field.issuer = commonName(certificate.issuer);
+    step.field.revision = i + 1;
     if (last && expected) {
       if (
         selected.name !== expected.name ||

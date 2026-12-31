@@ -1,3 +1,4 @@
+import { checkPurpose, inspectIssuerLinks } from "./certificate-policy.js";
 import {
   P12Signer,
   PDF,
@@ -33,17 +34,7 @@ export async function inspectIdentity(identity, password) {
     identity.fill(0);
   }
   const cert = Certificate.fromBER(signer.certificate);
-  const usage = cert.extensions?.find((ext) => ext.extnID === "2.5.29.15");
-  const basic = cert.extensions?.find((ext) => ext.extnID === "2.5.29.19");
-  if (
-    basic?.parsedValue?.cA ||
-    !(usage?.parsedValue?.valueBlock?.valueHexView?.[0] & 0xc0)
-  )
-    throw Error("Use an end-user certificate with signing key usage.");
-  const eku = cert.extensions?.find((ext) => ext.extnID === "2.5.29.37");
-  // A deliberately narrow test policy for an explicit EKU, RFC 9336.
-  if (eku && !eku.parsedValue?.keyPurposes?.includes("1.3.6.1.5.5.7.3.36"))
-    throw Error("Certificate purpose does not include document signing.");
+  const purposeNotice = checkPurpose(cert);
   const start = cert.notBefore.value.getTime(),
     end = cert.notAfter.value.getTime();
   if (!(start <= Date.now() && Date.now() <= end))
@@ -51,21 +42,15 @@ export async function inspectIdentity(identity, password) {
   const publicKey = await cert.getPublicKey();
   if (signer.keyType === "RSA" && !(publicKey.algorithm.modulusLength >= 2048))
     throw Error("Use an RSA certificate of at least 2048 bits.");
-  const selfIssued = cert.issuer.isEqual(cert.subject);
-  const issuerIncluded = signer.certificateChain.some((der) =>
-    cert.issuer.isEqual(Certificate.fromBER(der).subject),
-  );
+  const chainNotice = await inspectIssuerLinks(cert, signer.certificateChain);
   return {
     signer,
     start,
     end,
     summary: {
       subject: commonName(cert.subject),
-      chainNotice: selfIssued
-        ? "Self-issued test certificate. No independent issuer has been established."
-        : !issuerIncluded
-          ? "The issuer certificate is missing. Other readers may need additional certificates to build a trust chain."
-          : "",
+      chainNotice,
+      purposeNotice,
       issuer: commonName(cert.issuer),
       expires: new Date(end).toISOString().slice(0, 10),
     },

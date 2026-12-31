@@ -10,7 +10,7 @@ In the private report, include the affected build, operating system, browser, ex
 
 ## Certificate preview
 
-Use disposable credentials and fictional documents only. Never share keys, PKCS#12 files, private certificates or passwords with maintainers, AI tools or public services. A signed PDF contains a public certificate that may identify its holder. This build checks earlier revisions before co-signing supported requests and verifies the new signature against the selected certificate. An intact signature alone does not authenticate a person. Keep every revision and verify each holder independently. It cannot establish trust, revocation status, authoritative signing time or legal validity. See [the signature guide](docs/digital-signatures.md) before testing.
+Use disposable credentials and fictional documents only. Never share keys, PKCS#12 files, private certificates or passwords with maintainers, AI tools or public services. A signed PDF contains a public certificate that may identify its holder. This build checks earlier revisions before co-signing supported requests and verifies the new signature against the selected certificate. CPF masking in the review and summary leaves the original certificate data in the PDF. An intact signature alone does not authenticate a person. A supplied root or a supported key purpose does not establish trust or ICP-Brasil compliance. Keep every revision and verify each holder independently. It cannot establish trust, revocation status, authoritative signing time or legal validity. See [the signature guide](docs/digital-signatures.md) before testing.
 
 ## Before using the preview
 

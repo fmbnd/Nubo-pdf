@@ -632,7 +632,7 @@ function App() {
           </button>
         </div>
         <div className="toolbar-center">
-          {data.pendingSignatures ? (
+          {data.pendingSignatures || data.signatureSummary ? (
             <button
               className="protect-action"
               onClick={dialogTrigger(() => {
@@ -641,7 +641,9 @@ function App() {
                 setToolbox(true);
               })}
             >
-              Sign with certificate
+              {data.signatureSummary
+                ? "Signature summary"
+                : "Sign with certificate"}
             </button>
           ) : data.readOnly ? (
             <span
@@ -963,24 +965,25 @@ function App() {
           apply={applyBytes}
         />
       )}
-      {toolbox && (!data.readOnly || data.pendingSignatures) && (
-        <Toolbox
-          filename={name}
-          pendingSignatures={data.pendingSignatures}
-          signatureWarnings={data.signatureWarnings}
-          bytes={list[i]}
-          page={page}
-          doc={doc}
-          unlocked={data.unlocked}
-          onClose={() => setToolbox(false)}
-          apply={applyBytes}
-          place={(item) => {
-            setAsset(item);
-            setToolbox(false);
-            tool("Place");
-          }}
-        />
-      )}
+      {toolbox &&
+        (!data.readOnly || data.pendingSignatures || data.signatureSummary) && (
+          <Toolbox
+            filename={name}
+            pendingSignatures={data.pendingSignatures ?? data.signatureSummary}
+            signatureWarnings={data.signatureWarnings}
+            bytes={list[i]}
+            page={page}
+            doc={doc}
+            unlocked={data.unlocked}
+            onClose={() => setToolbox(false)}
+            apply={applyBytes}
+            place={(item) => {
+              setAsset(item);
+              setToolbox(false);
+              tool("Place");
+            }}
+          />
+        )}
       {settings && (
         <ReaderSettings
           {...{ offline, data, busy, warning, continuous, setContinuous }}

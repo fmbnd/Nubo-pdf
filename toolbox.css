@@ -302,3 +302,24 @@ nav .all-tools {
 .toolbox .tool-body .check-field input {
   flex-shrink: 0;
 }
+
+.signature-summary {
+  overflow-wrap: anywhere;
+}
+.signature-summary ol {
+  list-style: none;
+  padding: 0;
+}
+.signature-summary li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.signature-summary li span {
+  color: var(--secondary);
+}
+.toolbox h3[tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}

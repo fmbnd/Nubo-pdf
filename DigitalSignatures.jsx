@@ -1,3 +1,4 @@
+import { visibilityWarning } from "./signature-visibility";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
@@ -122,6 +123,46 @@ function Warnings({ messages }) {
   );
 }
 
+function SignatureSummary({ fields }) {
+  const signed = fields
+    .filter((f) => f.signed)
+    .sort((a, b) => a.revision - b.revision);
+  const complete = signed.length === fields.length;
+  return (
+    <section className="signature-summary">
+      <h3>
+        {complete ? "All fields signed" : "Earlier signatures"} ·{" "}
+        {signed.length} of {fields.length}
+      </h3>
+      <p>
+        Integrity checked for each signed revision. Names are certificate
+        claims. Issuer trust, revocation and legal acceptance are unverified.
+      </p>
+      <ol>
+        {signed.map((f) => (
+          <li key={f.name}>
+            <strong>
+              <bdi>{f.holder}</bdi>
+            </strong>
+            <span>
+              <bdi>{f.label}</bdi> · Page {f.page}
+            </span>
+            <span>
+              Issuer · <bdi>{f.issuer}</bdi>
+            </span>
+            <span>Revision {f.revision} · Integrity checked</span>
+          </li>
+        ))}
+      </ol>
+      <p>
+        Common CPF formats are masked here. The original certificates in the
+        PDF may contain the full numbers and other personal data.
+      </p>
+      {complete && <p>Read only. Saving a copy preserves every byte.</p>}
+    </section>
+  );
+}
+
 function SignCopy({
   bytes,
   fields,
@@ -129,6 +170,7 @@ function SignCopy({
   unlocked,
   warnings,
   setSaved,
+  checkingVisibility,
   doc,
 }) {
   const pending = fields.filter((f) => !f.signed);
@@ -156,6 +198,14 @@ function SignCopy({
   const [approved, setApproved] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const reviewHeading = useRef(null),
+    resultHeading = useRef(null),
+    errorMessage = useRef(null);
+  useEffect(() => {
+    if (done) resultHeading.current?.focus();
+    else if (error) errorMessage.current?.focus();
+    else if (summary) reviewHeading.current?.focus();
+  }, [done, summary, error]);
   const worker = useRef(null),
     timer = useRef(null);
   const file = useRef(),
@@ -239,7 +289,9 @@ function SignCopy({
     return (
       <div role="status" className="signed-copy">
         <FileCheck2 />
-        <h3>Signed copy exported</h3>
+        <h3 tabIndex={-1} ref={resultHeading}>
+          Signed copy exported
+        </h3>
         <p>
           The signature matches the selected certificate and covers the exported
           PDF. The original stays open.
@@ -270,25 +322,9 @@ function SignCopy({
       <p className="signing-document">
         <strong>Document</strong> <bdi>{filename}.pdf</bdi>
       </p>
+      {checkingVisibility && <p role="status">Checking text visibility…</p>}
       <Warnings messages={[...warnings, ...(textWarnings || [])]} />
-      {prior.length > 0 && (
-        <section>
-          <strong>
-            Earlier signatures · {prior.length} of {fields.length}
-          </strong>
-          <ul>
-            {prior.map((f) => (
-              <li key={f.name}>
-                <bdi>{f.label}</bdi> · <bdi>{f.holder}</bdi>
-              </li>
-            ))}
-          </ul>
-          <p>
-            Integrity checked for each signed revision. Names come from the
-            certificates. Identities and trust are unverified.
-          </p>
-        </section>
-      )}
+      {prior.length > 0 && <SignatureSummary fields={fields} />}
       <label>
         Required signature
         <select
@@ -341,7 +377,7 @@ function SignCopy({
           </p>
           <button
             className="primary"
-            disabled={busy || !textWarnings}
+            disabled={busy || checkingVisibility || !textWarnings}
             type="submit"
           >
             Review certificate
@@ -349,6 +385,9 @@ function SignCopy({
         </form>
       ) : (
         <>
+          <h3 ref={reviewHeading} tabIndex={-1}>
+            Review the certificate
+          </h3>
           <dl className="certificate-review">
             <dt>Certificate holder</dt>
             <dd>
@@ -361,6 +400,11 @@ function SignCopy({
             <dt>Expires (UTC)</dt>
             <dd>{summary.expires}</dd>
           </dl>
+          {summary.purposeNotice && (
+            <p role="alert" className="caution">
+              {summary.purposeNotice}
+            </p>
+          )}
           {summary.chainNotice && (
             <p className="caution">{summary.chainNotice}</p>
           )}
@@ -389,8 +433,13 @@ function SignCopy({
               disabled={busy}
             />
             I reviewed this document and intend to sign it with this
-            certificate.
+            certificate.{" "}
+            {summary.purposeNotice && "I confirmed the issuer allows this use."}
           </label>
+          <p>
+            Your confirmation is local. Nubo does not insert this statement or
+            an audit log into the PDF.
+          </p>
           <button
             className="primary"
             disabled={!approved || busy}
@@ -408,7 +457,11 @@ function SignCopy({
         </>
       )}
       {busy && <p role="status">Processing locally…</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p tabIndex={-1} ref={errorMessage} role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -434,7 +487,21 @@ export default function DigitalSignatures({
   const [saved, setSaved] = useState(false);
   const active = useRef(true);
   const source = useRef(null);
-  const [warnings, setWarnings] = useState(signatureWarnings || []);
+  const [contentNotice, setContentNotice] = useState(null);
+  const [baseWarnings, setWarnings] = useState(signatureWarnings || []);
+  const warnings = contentNotice
+    ? [...baseWarnings, contentNotice]
+    : baseWarnings;
+  useEffect(() => {
+    let live = true;
+    if (!pendingSignatures?.every((f) => f.signed))
+      visibilityWarning(doc, () => live).then((value) => {
+        if (live) setContentNotice(value);
+      });
+    return () => {
+      live = false;
+    };
+  }, [doc, pendingSignatures]);
   useEffect(() => {
     if (pendingSignatures) return;
     let live = true;
@@ -472,6 +539,13 @@ export default function DigitalSignatures({
     };
   }, []);
   const base = filename.replace(/\.pdf$/i, "");
+  if (pendingSignatures?.every((f) => f.signed))
+    return (
+      <>
+        <SignatureSummary fields={pendingSignatures} />
+        <Warnings messages={warnings} />
+      </>
+    );
   if (pendingSignatures || prepared)
     return (
       <SignCopy
@@ -480,6 +554,7 @@ export default function DigitalSignatures({
         doc={doc}
         warnings={warnings}
         setSaved={setSaved}
+        checkingVisibility={contentNotice === null}
         fields={prepared?.fields || pendingSignatures}
         unlocked={unlocked}
       />
@@ -558,6 +633,7 @@ export default function DigitalSignatures({
         Place required certificate fields on a copy. Send the PDF yourself. A
         required flag guides compatible readers but cannot force anyone to sign.
       </p>
+      {contentNotice === null && <p role="status">Checking text visibility…</p>}
       <Warnings messages={warnings} />
       <div className="request-navigation">
         <button
@@ -664,14 +740,14 @@ export default function DigitalSignatures({
           </p>
           <button
             className="primary"
-            disabled={busy || !!label.trim()}
+            disabled={busy || contentNotice === null || !!label.trim()}
             onClick={() => prepare(false)}
           >
             Download request
           </button>
           <button
             className="secondary"
-            disabled={busy || !!label.trim()}
+            disabled={busy || contentNotice === null || !!label.trim()}
             onClick={() => prepare(true)}
           >
             <PenLine />
