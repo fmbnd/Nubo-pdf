@@ -1,3 +1,4 @@
+import { useLocale } from "./locale";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Crosshair,
@@ -14,6 +15,7 @@ import "./annotations.css";
 const clamp = (v) => Math.min(99, Math.max(1, v));
 
 export function NoteBar({ text, setText, reader, place }) {
+  const { t } = useLocale();
   const [cursor, setCursor] = useState(null);
   const target = useRef();
   const { container, page } = reader;
@@ -84,10 +86,10 @@ export function NoteBar({ text, setText, reader, place }) {
   return (
     <form className="note" onSubmit={submit}>
       <label>
-        Note text
+        {t("Note text")}
         <input
           autoFocus
-          aria-label="Note text"
+          aria-label={t("Note text")}
           aria-describedby="note-hint"
           maxLength={2048}
           value={text}
@@ -104,18 +106,22 @@ export function NoteBar({ text, setText, reader, place }) {
         aria-describedby="note-hint"
       >
         <Crosshair />
-        {cursor ? "Place note" : "Position"}
+        {cursor ? t("Place note") : t("Position")}
       </button>
       <span id="note-hint" aria-live="polite">
         {cursor
-          ? `Page ${page} · ${cursor.x}% across, ${cursor.y}% down. Move with arrows, then press Enter.`
-          : "Press Enter to position with the arrow keys."}
+          ? t(
+              "Page {n} · {x}% across, {y}% down. Move with arrows, then press Enter.",
+              { n: page, x: cursor.x, y: cursor.y },
+            )
+          : t("Press Enter to position with the arrow keys.")}
       </span>
     </form>
   );
 }
 
 export function AnnotationDialog({ bytes, onClose, apply, go }) {
+  const { t } = useLocale();
   const dialog = useRef();
   const [items, setItems] = useState(null);
   const [error, setError] = useState("");
@@ -143,7 +149,7 @@ export function AnnotationDialog({ bytes, onClose, apply, go }) {
     if (
       pending ||
       (kind === "remove" &&
-        !confirm("Remove this annotation from the working copy?"))
+        !confirm(t("Remove this annotation from the working copy?")))
     )
       return;
     setError("");
@@ -185,11 +191,11 @@ export function AnnotationDialog({ bytes, onClose, apply, go }) {
       <div className="protect-heading">
         <MessageSquareText />
         <h2 id="annotations-title">
-          {edit ? "Edit annotation" : "Annotations"}
+          {edit ? t("Edit annotation") : t("Annotations")}
         </h2>
         <button
           type="button"
-          aria-label="Close annotations"
+          aria-label={t("Close annotations")}
           disabled={pending}
           onClick={onClose}
         >
@@ -205,10 +211,10 @@ export function AnnotationDialog({ bytes, onClose, apply, go }) {
           }}
         >
           <p>
-            {edit.kind} · Page {edit.number}
+            {t(edit.kind)} · {t("Page")} {edit.number}
           </p>
           <label>
-            {edit.kind === "Note" ? "Note text" : "Highlight comment"}
+            {edit.kind === "Note" ? t("Note text") : t("Highlight comment")}
             <input
               autoFocus
               maxLength={2048}
@@ -220,36 +226,36 @@ export function AnnotationDialog({ bytes, onClose, apply, go }) {
           </label>
           <div className="annotation-actions">
             <button type="button" disabled={pending} onClick={close}>
-              Cancel
+              {t("Cancel")}
             </button>
             <button
               className="primary"
               type="submit"
               disabled={pending || !edit.text.trim()}
             >
-              Save changes
+              {t("Save changes")}
             </button>
           </div>
         </form>
       ) : (
         <>
-          <p>Manage editable notes and highlights created in Nubo.</p>
-          {!items && !error && <p role="status">Reading annotations…</p>}
+          <p>{t("Manage editable notes and highlights created in Nubo.")}</p>
+          {!items && !error && <p role="status">{t("Reading annotations…")}</p>}
           {items?.length === 0 && (
             <p className="annotation-empty">
-              No editable annotations yet. Choose Add note or select text and
-              choose Highlight.
+              {t(
+                "No editable annotations yet. Choose Add note or select text and choose Highlight.",
+              )}
             </p>
           )}
           <ul>
             {items?.map((item, i) => {
               const Icon = item.kind === "Note" ? Type : Highlighter;
-              const label =
-                item.kind.toLowerCase() +
-                " " +
-                (i + 1) +
-                " on page " +
-                item.number;
+              const label = t("{kind} {i} on page {n}", {
+                kind: t(item.kind).toLowerCase(),
+                i: i + 1,
+                n: item.number,
+              });
               return (
                 <li key={item.id + "-" + i}>
                   <button
@@ -262,14 +268,14 @@ export function AnnotationDialog({ bytes, onClose, apply, go }) {
                   >
                     <span>
                       <Icon />
-                      {item.kind} · Page {item.number}
+                      {t(item.kind)} · {t("Page")} {item.number}
                     </span>
-                    <strong>{item.text || "Highlighted text"}</strong>
+                    <strong>{item.text || t("Highlighted text")}</strong>
                   </button>
                   <button
                     disabled={pending}
-                    aria-label={"Edit " + label}
-                    title="Edit"
+                    aria-label={t("Edit") + " " + label}
+                    title={t("Edit")}
                     onClick={() => {
                       setEdit(item);
                       setError("");
@@ -279,8 +285,8 @@ export function AnnotationDialog({ bytes, onClose, apply, go }) {
                   </button>
                   <button
                     disabled={pending}
-                    aria-label={"Remove " + label}
-                    title="Remove"
+                    aria-label={t("Remove") + " " + label}
+                    title={t("Remove")}
                     onClick={() => save(item, "remove")}
                   >
                     <Trash2 />

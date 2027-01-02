@@ -1,6 +1,8 @@
+import { useLocale } from "./locale";
 import React, { useEffect, useRef } from "react";
 
 export default function Thumbnail({ doc, number, active, onClick }) {
+  const { t } = useLocale();
   const ref = useRef(null);
   useEffect(() => {
     let cancelled = false,
@@ -47,7 +49,7 @@ export default function Thumbnail({ doc, number, active, onClick }) {
   }, [active]);
   return (
     <button
-      aria-label={"Go to page " + number}
+      aria-label={t("Go to page {n}", { n: number })}
       aria-current={active ? "page" : undefined}
       className={active ? "on" : ""}
       onClick={onClick}

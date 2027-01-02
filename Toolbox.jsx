@@ -1,3 +1,4 @@
+import { useLocale } from "./locale";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
@@ -162,6 +163,7 @@ function Tool({
   setDirty,
   certificates,
 }) {
+  const { t } = useLocale();
   const [method, setMethod] = useState("Draw");
   const [typed, setTyped] = useState("");
   const [pending, setPending] = useState(kind === "form");
@@ -516,14 +518,14 @@ function Tool({
       {kind === "metadata" && (
         <>
           <p>
-            Remove the document information dictionary, including author, title
-            and dates, and the main XMP metadata stream. Do this after editing
-            and before protecting a copy.
+            {t(
+              "Remove the document information dictionary, including author, title and dates, and the main XMP metadata stream. Do this after editing and before protecting a copy.",
+            )}
           </p>
           <p className="caution">
-            Comments and their dates stay in the PDF. This cannot redact
-            content. Attachments, OCR text, image metadata, earlier copies and
-            other hidden data may still identify you.
+            {t(
+              "Comments and their dates stay in the PDF. This cannot redact content. Attachments, OCR text, image metadata, earlier copies and other hidden data may still identify you.",
+            )}
           </p>
           <button
             className="primary"
@@ -532,7 +534,7 @@ function Tool({
               run(async () => commit(await clearProperties(bytes)))
             }
           >
-            Clear document properties
+            {t("Clear document properties")}
           </button>
         </>
       )}
@@ -583,6 +585,7 @@ function Tool({
 }
 
 export default function Toolbox({ onClose, ...props }) {
+  const { t, language } = useLocale();
   const [kind, setKind] = useState(
     props.pendingSignatures ? "certificates" : null,
   );
@@ -606,6 +609,7 @@ export default function Toolbox({ onClose, ...props }) {
   const [Icon, title] = kind ? tools[kind] : [PanelsTopLeft, "PDF tools"];
   return (
     <dialog
+      lang={kind && kind !== "metadata" ? "en" : language}
       className="protect toolbox"
       ref={ref}
       aria-labelledby="tool-title"
@@ -615,10 +619,10 @@ export default function Toolbox({ onClose, ...props }) {
         if (!applying) leave(onClose);
       }}
     >
-      <div className="protect-heading">
+      <div className="protect-heading" lang={language}>
         {kind && !props.pendingSignatures ? (
           <button
-            aria-label="All tools"
+            aria-label={t("All tools")}
             onClick={() => leave(() => setKind(null))}
             disabled={applying}
           >
@@ -629,11 +633,11 @@ export default function Toolbox({ onClose, ...props }) {
         )}
         <h2 id="tool-title">
           {props.pendingSignatures?.every((f) => f.signed)
-            ? "Signature summary"
-            : title}
+            ? t("Signature summary")
+            : t(title)}
         </h2>
         <button
-          aria-label="Close tools"
+          aria-label={t("Close tools")}
           onClick={() => leave(onClose)}
           disabled={applying}
         >
@@ -652,16 +656,17 @@ export default function Toolbox({ onClose, ...props }) {
       ) : (
         <>
           <p className="intro-tools">
-            Use unsigned copies. Editing a signed PDF can invalidate its digital
-            signatures.
+            {t(
+              "Use unsigned copies. Editing a signed PDF can invalidate its digital signatures.",
+            )}
           </p>
           <div className="tool-list">
             {Object.entries(tools).map(([id, [Symbol, label, description]]) => (
               <button key={id} onClick={() => setKind(id)}>
                 <Symbol />
                 <span>
-                  <strong>{label}</strong>
-                  <small>{description}</small>
+                  <strong>{t(label)}</strong>
+                  <small>{t(description)}</small>
                 </span>
                 <ChevronRight />
               </button>

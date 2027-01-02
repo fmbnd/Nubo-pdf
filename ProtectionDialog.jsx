@@ -166,6 +166,7 @@ export default function ProtectionDialog({
 
   return (
     <dialog
+      lang="en"
       className="protect"
       ref={dialog}
       aria-labelledby="protect-title"

@@ -17,6 +17,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install chromium
       - run: npm test
+      - name: Review local PDF indicators and languages in Chromium
+        run: node test-locales.mjs chromium
       - name: Test two certificate signatures in Chromium on Windows
         if: runner.os == 'Windows'
         run: |
@@ -91,6 +93,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:compat -- ${{ matrix.browser }}
+      - name: Review local PDF indicators and languages
+        run: node test-locales.mjs ${{ matrix.browser }}
       - name: Check offline certificate signing
         run: |
           sudo apt-get update

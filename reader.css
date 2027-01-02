@@ -354,3 +354,86 @@ nav .find {
     font-size: 10px;
   }
 }
+
+.settings .reader-language {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin: 16px 0;
+  font-weight: 550;
+}
+.reader-language select {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+  padding: 7px;
+  max-width: 100%;
+}
+.settings .locale-notice {
+  margin-top: -6px;
+}
+.preferences .review-trigger {
+  width: auto;
+  padding-inline: 10px;
+  color: var(--brand);
+}
+.sharing-review {
+  width: min(520px, calc(100vw - 24px));
+}
+.sharing-review ul {
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+.sharing-review li {
+  border-top: 1px solid var(--line);
+  padding-block: 10px;
+}
+.sharing-review li p {
+  margin: 4px 0 0;
+  color: var(--secondary);
+}
+.sharing-review .unseen {
+  padding: 12px;
+  background: var(--slate-3);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.sharing-review .limits {
+  margin: 16px 0 0;
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.sharing-review .limits svg {
+  color: var(--brand);
+}
+@media (max-width: 1080px) {
+  .preferences .review-trigger {
+    width: 34px;
+    padding: 0;
+  }
+  .review-trigger span {
+    display: none;
+  }
+}
+@media (max-width: 1030px) {
+  html:not([lang="en"]) nav .toolbar-center {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+}
+@media (max-width: 650px) {
+  html:not([lang="en"]) .privacy-status {
+    white-space: normal;
+    text-align: left;
+  }
+  .pagination span {
+    white-space: nowrap;
+  }
+}

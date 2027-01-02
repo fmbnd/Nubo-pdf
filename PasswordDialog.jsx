@@ -161,6 +161,7 @@ export default function PasswordDialog({ onOpen, onClose }) {
   }
   return (
     <dialog
+      lang="en"
       className="protect"
       aria-labelledby="open-title"
       ref={dialog}

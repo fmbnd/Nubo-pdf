@@ -1,8 +1,11 @@
+import { LocaleProvider, useLocale } from "./locale";
+import ShareReview from "./ShareReview";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { degrees } from "pdf-lib";
 import {
   FileText,
+  FileSearch,
   LayoutGrid,
   PanelLeft,
   Maximize2,
@@ -83,6 +86,8 @@ const tools = [
 ];
 
 function App() {
+  const { t } = useLocale();
+  const [sharing, setSharing] = useState(false);
   const [data, setData] = useState(null);
   const [mode, setMode] = useState("Read");
   const [review, setReview] = useState(false);
@@ -93,7 +98,8 @@ function App() {
     if (value !== "Place") setAsset(null);
     setMode(value);
   }
-  const [note, setNote] = useState("My note");
+  const [customNote, setNote] = useState(null);
+  const note = customNote ?? t("My note");
   const [busy, setBusy] = useState(false);
   const [thumbnails, setThumbnails] = useState(true);
   const [zoom, setZoom] = useState(initialZoom);
@@ -113,7 +119,7 @@ function App() {
   const { doc, name, list, i, draft } = data || {};
   const { page, go, scale, container } = reader;
   const dialogTrigger = useDialogTrigger(
-    Boolean(review || settings || protection || toolbox),
+    Boolean(sharing || review || settings || protection || toolbox),
     busy,
     container,
   );
@@ -193,7 +199,8 @@ function App() {
   }
   function canReplace() {
     return (
-      !unsaved || confirm("Open another file and discard your current edits?")
+      !unsaved ||
+      confirm(t("Open another file and discard your current edits?"))
     );
   }
   async function replaceDocument(
@@ -270,7 +277,9 @@ function App() {
   function remove(saved) {
     if (
       !confirm(
-        "Delete this local draft and stop saving it? Your exported files will stay on your device.",
+        t(
+          "Delete this local draft and stop saving it? Your exported files will stay on your device.",
+        ),
       )
     )
       return;
@@ -424,7 +433,9 @@ function App() {
     }
     if (
       data.unlocked &&
-      !confirm("Export an unencrypted PDF? Anyone with this copy can read it.")
+      !confirm(
+        t("Export an unencrypted PDF? Anyone with this copy can read it."),
+      )
     )
       return;
     download(
@@ -443,6 +454,7 @@ function App() {
       if (
         !doc ||
         busy ||
+        sharing ||
         settings ||
         toolbox ||
         review ||
@@ -508,7 +520,7 @@ function App() {
   if (!doc)
     return loadError ? (
       <div className="load-error">
-        <p>Could not load the example. Open a PDF from your device.</p>
+        <p>{t("Could not load the example. Open a PDF from your device.")}</p>
         <input
           type="file"
           accept=".pdf"
@@ -522,7 +534,7 @@ function App() {
         />
       </div>
     ) : (
-      <p className="load-error">Loading Nubo PDF…</p>
+      <p className="load-error">{t("Loading Nubo PDF…")}</p>
     );
   return (
     <fieldset disabled={busy} className={"workspace" + (dark ? " dark" : "")}>
@@ -537,17 +549,20 @@ function App() {
           <FileText aria-hidden="true" />
           <span title={name}>{name}</span>
           {unsaved && (
-            <i title="Unexported changes" aria-label="Unexported changes" />
+            <i
+              title={t("Unexported changes")}
+              aria-label={t("Unexported changes")}
+            />
           )}
         </div>
         {picker}
         <button
           className="open"
-          title="Open PDF (Ctrl O)"
+          title={t("Open PDF (Ctrl O)")}
           onClick={() => file.current.click()}
         >
           <FolderOpen />
-          Open PDF
+          {t("Open PDF")}
         </button>
         <button
           disabled={data.readOnly}
@@ -558,7 +573,7 @@ function App() {
           onClick={dialogTrigger(() => setProtection({}))}
         >
           <LockKeyhole />
-          Protect
+          {t("Protect")}
         </button>
         <button
           className={
@@ -567,26 +582,38 @@ function App() {
               : "export primary"
           }
           onClick={save}
-          title="Download a copy (Ctrl S). Comments and their dates are included."
+          title={t(
+            "Download a copy (Ctrl S). Comments and their dates are included.",
+          )}
         >
           <Download />
           {data.readOnly && (!data.unlocked || data.passwordProtected)
-            ? "Save copy"
+            ? t("Save copy")
             : data.unlocked
-              ? "Export unencrypted PDF"
-              : "Export PDF"}
+              ? t("Export unencrypted PDF")
+              : t("Export PDF")}
         </button>
         <div className="preferences">
           <button
-            title={dark ? "Light mode" : "Dark mode"}
-            aria-label={dark ? "Light mode" : "Dark mode"}
+            className="review-trigger"
+            aria-label={t("Review PDF")}
+            title={t("Before sharing")}
+            aria-haspopup="dialog"
+            onClick={dialogTrigger(() => setSharing(true))}
+          >
+            <FileSearch />
+            <span>{t("Review PDF")}</span>
+          </button>
+          <button
+            title={dark ? t("Light mode") : t("Dark mode")}
+            aria-label={dark ? t("Light mode") : t("Dark mode")}
             onClick={() => setDark(!dark)}
           >
             {dark ? <Sun /> : <Moon />}
           </button>
           <button
-            title="Reader settings and local drafts"
-            aria-label="Reader settings"
+            title={t("Reader settings and local drafts")}
+            aria-label={t("Reader settings")}
             aria-haspopup="dialog"
             onClick={dialogTrigger(() => setSettings(true))}
           >
@@ -594,20 +621,20 @@ function App() {
           </button>
         </div>
       </header>
-      <nav aria-label="PDF tools">
+      <nav aria-label={t("PDF tools")}>
         <div className="toolbar-start">
           <button
-            aria-label="Page thumbnails"
+            aria-label={t("Page thumbnails")}
             aria-pressed={thumbnails}
-            title="Page thumbnails"
+            title={t("Page thumbnails")}
             className="toggle"
             onClick={() => setThumbnails(!thumbnails)}
           >
             <PanelLeft />
           </button>
           <button
-            title="Find (Ctrl F)"
-            aria-label="Find"
+            title={t("Find (Ctrl F)")}
+            aria-label={t("Find")}
             aria-pressed={search}
             onClick={search ? closeSearch : showSearch}
           >
@@ -615,16 +642,16 @@ function App() {
           </button>
           <hr />
           <button
-            title="Undo (Ctrl Z)"
-            aria-label="Undo"
+            title={t("Undo (Ctrl Z)")}
+            aria-label={t("Undo")}
             disabled={!list[i - 1]}
             onClick={undo}
           >
             <Undo2 />
           </button>
           <button
-            title="Redo (Ctrl Shift Z)"
-            aria-label="Redo"
+            title={t("Redo (Ctrl Shift Z)")}
+            aria-label={t("Redo")}
             disabled={!list[i + 1]}
             onClick={redo}
           >
@@ -642,8 +669,8 @@ function App() {
               })}
             >
               {data.signatureSummary
-                ? "Signature summary"
-                : "Sign with certificate"}
+                ? t("Signature summary")
+                : t("Sign with certificate")}
             </button>
           ) : data.readOnly ? (
             <span
@@ -651,20 +678,22 @@ function App() {
               role="note"
               title={
                 data.signatureDetected
-                  ? "Nubo has not verified this signature. Saving a copy preserves the original PDF bytes."
+                  ? t(
+                      "Nubo has not verified this signature. Saving a copy preserves the original PDF bytes.",
+                    )
                   : (data.explanation ??
-                    "Editing is disabled for this document.")
+                    t("Editing is disabled for this document."))
               }
             >
               <LockKeyhole />
-              {data.reason} · Read only
+              {t(data.reason)} · {t("Read only")}
             </span>
           ) : (
             <>
               {tools.map(([m, Icon]) => (
                 <button
                   key={m}
-                  title={m + " (" + (m === "Add note" ? "N" : m[0]) + ")"}
+                  title={t(m) + " (" + (m === "Add note" ? "N" : m[0]) + ")"}
                   aria-pressed={mode === m}
                   onMouseDown={(e) => {
                     if (m === "Highlight") e.preventDefault();
@@ -672,18 +701,18 @@ function App() {
                   onClick={() => choose(m)}
                 >
                   <Icon />
-                  {m}
+                  {t(m)}
                 </button>
               ))}
               <button
                 className="annotation-tool"
-                aria-label="Annotations"
+                aria-label={t("Annotations")}
                 aria-haspopup="dialog"
-                title="Annotations (A)"
+                title={t("Annotations (A)")}
                 onClick={openAnnotations}
               >
                 <MessageSquareText />
-                <span>Annotations</span>
+                <span>{t("Annotations")}</span>
               </button>
               <button
                 className="all-tools"
@@ -695,12 +724,12 @@ function App() {
                 })}
               >
                 <LayoutGrid />
-                Tools
+                {t("Tools")}
               </button>
               <hr />
               <button
-                title="Rotate page clockwise"
-                aria-label="Rotate page clockwise"
+                title={t("Rotate page clockwise")}
+                aria-label={t("Rotate page clockwise")}
                 onClick={() =>
                   change((pdf) => {
                     const p = pdf.getPage(page - 1);
@@ -711,12 +740,14 @@ function App() {
                 <RotateCw />
               </button>
               <button
-                title="Delete page"
-                aria-label="Delete page"
+                title={t("Delete page")}
+                aria-label={t("Delete page")}
                 disabled={doc.numPages === 1}
                 onClick={() =>
                   confirm(
-                    "Delete this page from the working copy? Links and bookmarks to it will be removed. PDFs with layers cannot be changed this way. PDF/A compliance may be lost. Tagged PDFs will lose their accessibility structure throughout the document. Shared resources, history and drafts may retain information. Page deletion is not secure redaction.",
+                    t(
+                      "Delete this page from the working copy? Links and bookmarks to it will be removed. PDFs with layers cannot be changed this way. PDF/A compliance may be lost. Tagged PDFs will lose their accessibility structure throughout the document. Shared resources, history and drafts may retain information. Page deletion is not secure redaction.",
+                    ),
                   ) &&
                   run(async () =>
                     applyBytes(
@@ -734,8 +765,8 @@ function App() {
         </div>
         <div className="toolbar-end">
           <button
-            title="Zoom out"
-            aria-label="Zoom out"
+            title={t("Zoom out")}
+            aria-label={t("Zoom out")}
             disabled={scale <= 0.25}
             onClick={() => adjustZoom(-0.25)}
           >
@@ -743,15 +774,15 @@ function App() {
           </button>
           <button
             className="scale"
-            aria-label="Reset zoom"
-            title="Reset zoom"
+            aria-label={t("Reset zoom")}
+            title={t("Reset zoom")}
             onClick={() => setZoom(1)}
           >
             {Math.round(scale * 100)}%
           </button>
           <button
-            title="Zoom in"
-            aria-label="Zoom in"
+            title={t("Zoom in")}
+            aria-label={t("Zoom in")}
             disabled={scale >= 3}
             onClick={() => adjustZoom(0.25)}
           >
@@ -759,8 +790,8 @@ function App() {
           </button>
           <hr />
           <button
-            title="Fit to width"
-            aria-label="Fit to width"
+            title={t("Fit to width")}
+            aria-label={t("Fit to width")}
             aria-pressed={zoom === "fit"}
             onClick={() => setZoom(zoom === "fit" ? 1 : "fit")}
           >
@@ -783,8 +814,8 @@ function App() {
               <input
                 ref={findField}
                 autoFocus
-                aria-label="Find in document"
-                placeholder="Find in document"
+                aria-label={t("Find in document")}
+                placeholder={t("Find in document")}
                 value={query}
                 spellCheck={false}
                 autoComplete="off"
@@ -796,27 +827,31 @@ function App() {
                   }
                 }}
               />
-              <span aria-live="polite">{reader.matches}</span>
+              <span aria-live="polite">
+                {typeof reader.matches === "string"
+                  ? t(reader.matches)
+                  : t("{n} of {total}", reader.matches)}
+              </span>
             </div>
             <button
-              aria-label="Previous match"
-              title="Previous match"
+              aria-label={t("Previous match")}
+              title={t("Previous match")}
               disabled={!query.trim()}
               onClick={() => reader.nextMatch(true)}
             >
               <ChevronUp />
             </button>
             <button
-              aria-label="Next match"
-              title="Next match"
+              aria-label={t("Next match")}
+              title={t("Next match")}
               disabled={!query.trim()}
               onClick={() => reader.nextMatch(false)}
             >
               <ChevronDown />
             </button>
             <button
-              aria-label="Close search"
-              title="Close search"
+              aria-label={t("Close search")}
+              title={t("Close search")}
               onClick={closeSearch}
             >
               <X />
@@ -826,9 +861,10 @@ function App() {
       </nav>
       <section className="desk">
         {thumbnails && (
-          <aside aria-label="Page thumbnails">
+          <aside aria-label={t("Page thumbnails")}>
             <div className="pages-label">
-              Pages <span>{doc.numPages}</span>
+              {t("Pages")}
+              <span>{doc.numPages}</span>
             </div>
             {Array.from(
               { length: Math.min(9, doc.numPages) },
@@ -844,7 +880,12 @@ function App() {
             ))}
           </aside>
         )}
-        <main aria-label={`Page ${page} of ${doc.numPages}`}>
+        <main
+          aria-label={t("Page {n} of {total}", {
+            n: page,
+            total: doc.numPages,
+          })}
+        >
           <div
             className={
               "reader" + (mode === "Add note" || asset ? " placing" : "")
@@ -877,10 +918,10 @@ function App() {
           {(warning || reader.renderError) && (
             <div className="reader-warning" role="alert">
               <CircleAlert />
-              {warning || reader.renderError}
+              {t(warning || reader.renderError)}
               {warning && (
                 <button
-                  aria-label="Dismiss warning"
+                  aria-label={t("Dismiss warning")}
                   onClick={() => setWarning("")}
                 >
                   <X />
@@ -895,61 +936,61 @@ function App() {
           className="privacy-status"
           aria-haspopup="dialog"
           onClick={dialogTrigger(() => setSettings(true))}
-          title="Reader settings and local drafts"
+          title={t("Reader settings and local drafts")}
         >
           {data.unlocked ? (
             <>
               <LockKeyholeOpen />
-              Unlocked in this tab
+              {t("Unlocked in this tab")}
             </>
           ) : draft ? (
             <>
               <HardDrive />
-              Draft saved
+              {t("Draft saved")}
             </>
           ) : unsaved ? (
             <>
               <CircleAlert />
-              Unexported edits
+              {t("Unexported edits")}
             </>
           ) : downloaded?.has(list[i]) ? (
             <>
               <Download />
-              Export requested
+              {t("Export requested")}
             </>
           ) : (
             <>
               <ShieldCheck />
-              Processed on this device
+              {t("Processed on this device")}
             </>
           )}
         </button>
         <span role="status">
           {mode === "Read"
             ? downloaded?.has(list[i])
-              ? "Copies include comments and their dates."
+              ? t("Copies include comments and their dates.")
               : ""
             : asset
-              ? "Tap to place. Select Read to cancel."
+              ? t("Tap to place. Select Read to cancel.")
               : mode === "Add note"
-                ? "Click the page or use Position."
-                : "Drag over text or select it and tap Highlight."}
+                ? t("Click the page or use Position.")
+                : t("Drag over text or select it and tap Highlight.")}
         </span>
         <div className="pagination">
           <button
-            title="Previous page"
-            aria-label="Previous page"
+            title={t("Previous page")}
+            aria-label={t("Previous page")}
             disabled={page === 1}
             onClick={() => go(page - 1)}
           >
             <ChevronLeft />
           </button>
           <span>
-            Page {page} of {doc.numPages}
+            {t("Page {n} of {total}", { n: page, total: doc.numPages })}
           </span>
           <button
-            title="Next page"
-            aria-label="Next page"
+            title={t("Next page")}
+            aria-label={t("Next page")}
             disabled={page === doc.numPages}
             onClick={() => go(page + 1)}
           >
@@ -957,6 +998,13 @@ function App() {
           </button>
         </div>
       </footer>
+      {sharing && (
+        <ShareReview
+          bytes={list[i]}
+          locked={data.passwordProtected}
+          onClose={() => setSharing(false)}
+        />
+      )}
       {review && !data.readOnly && (
         <AnnotationDialog
           bytes={list[i]}
@@ -1020,4 +1068,8 @@ function App() {
     </fieldset>
   );
 }
-createRoot(document.querySelector("#root")).render(<App />);
+createRoot(document.querySelector("#root")).render(
+  <LocaleProvider>
+    <App />
+  </LocaleProvider>,
+);

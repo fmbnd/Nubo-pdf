@@ -4,6 +4,10 @@ Our first goal is to help people review contracts, study materials, and forms ac
 
 The [README](README.md) lists what works today. The proposals below include both existing features to protect and work still to do. The linked sources describe product capabilities and restrictions. We still need user research to learn how often people encounter each problem.
 
+## Launch decisions
+
+Use the [road to 1.0](docs/road-to-1.0.md) for milestones and release criteria. The [market entry study](docs/market-entry.md) proposes initial reader pilots in Brazil, the United States and India. Repeat the [competitor checks](docs/competitor-checks.md) before each release candidate. Keep trust services and jurisdiction-specific approval separate from the reader release.
+
 ## Release roadmap
 
 | Phase | Scope | Status |
@@ -28,9 +32,9 @@ The [README](README.md) lists what works today. The proposals below include both
 
 For page organization, pdf-lib owns page structure, links, resources and serialization. Nubo reopens selections for structural checks. Independent tests use MuPDF for rendering, pypdf for object inspection and qpdf for syntax. PDF.js handles browser display, PDFium handles supported content changes and verifies password exports, and LibPDF writes password-protected files.
 
-Repeat the [public sample checks](docs/generator-checks.md) on the release candidate. Word, Quartz and HP scanner output matched in the development run. Tagged InDesign documents showed text extraction changes after tag loss. Review copying and search in the affected files. Check missing fonts, page boundaries, rotation, annotations, labels, image masks and hidden layers. A refused operation must leave the current document intact. The preview supports keyboard placement and standard notes and highlights. Open, edit, save and print the annotations in Acrobat Reader and Apple Preview. Reopen the result in Nubo and test assistive technology. Broader font coverage, Portuguese and the remaining cross-browser reading tests are next.
+Repeat the [public sample checks](docs/generator-checks.md) on the release candidate. Word, Quartz and HP scanner output matched in the development run. Tagged InDesign documents showed text extraction changes after tag loss. Review copying and search in the affected files. Check missing fonts, page boundaries, rotation, annotations, labels, image masks and hidden layers. A refused operation must leave the current document intact. The preview supports keyboard placement and standard notes and highlights. Open, edit, save and print the annotations in Acrobat Reader and Apple Preview. Reopen the result in Nubo and test assistive technology. Broader font coverage, complete translations and the remaining cross-browser reading tests are next.
 
-**Proposed feature · Share safely.** Create a separate copy for external review. Let the user select text and image regions for permanent removal, inspect metadata, attachments, layers and comments, then review a summary of proposed changes before export. Preserve the original and keep all processing local.
+**Share safely.** The 0.5 preview includes a read-only inspection step. The following export workflow remains proposed. Create a separate copy for external review. Let the user select text and image regions for permanent removal, inspect metadata, attachments, layers and comments, then review a summary of proposed changes before export. Preserve the original and keep all processing local.
 
 - Rebuild affected content and remove obsolete resources. Preserve accessibility where possible and disclose any losses before export.
 - Reopen the actual output with an independent reader. Compare unaffected regions, inspect objects and images, and check for the selected text and hidden content.

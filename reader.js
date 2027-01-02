@@ -123,7 +123,7 @@ export function useReader(data, continuous, zoom, query) {
       if (!reader.query.trim()) return;
       if (state === FindState.PENDING) setMatches("Searching…");
       else if (matchesCount.total)
-        setMatches(matchesCount.current + " of " + matchesCount.total);
+        setMatches({ n: matchesCount.current, total: matchesCount.total });
       else if (state === FindState.NOT_FOUND) setMatches("No results");
     }
     on("updatefindmatchescount", count);

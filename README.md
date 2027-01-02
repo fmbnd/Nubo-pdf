@@ -6,7 +6,9 @@
 
 Read, annotate, and export PDFs in your browser. Nubo PDF processes your documents on your device. You can use it without an account or uploading your files.
 
-**This branch is the signature development preview (`0.5.0-dev.2`).** Run it locally to try required signature fields, visual marks and experimental certificate signing. The public site runs a separate build. See the [signature guide and research](docs/digital-signatures.md) for what each workflow proves, the independent checks and the [Brazilian requirements under review](docs/brazil-signature-requirements.md).
+**This branch is the signature development preview (`0.5.0-dev.3`).** Run it locally to try required signature fields, visual marks and experimental certificate signing. The public site runs a separate build. See the [signature guide and research](docs/digital-signatures.md) for what each workflow proves, the independent checks and the [Brazilian requirements under review](docs/brazil-signature-requirements.md).
+
+**New in this preview.** In the editor, choose **Reader settings → Reader language** for English, Brazilian Portuguese, Spanish or Indonesian. These are partial translations. Select **Review PDF** to check the current copy for seven types of potentially sensitive PDF structures before sharing. This local check does not remove data or guarantee a safe export. See the [road to 1.0](docs/road-to-1.0.md), [market study](docs/market-entry.md) and [competitor tests](docs/competitor-checks.md).
 
 **Use only fictional documents and disposable certificates.** Nubo does not establish certificate trust, revocation status or legal validity. Read the [security policy](SECURITY.md), the [Phase 3 review guide](docs/phase-3-review.md) and the [0.4 checklist](docs/release-0.4-rc.3.md). Nubo uses the [ISC license](LICENSE). Native installers are not available yet.
 
